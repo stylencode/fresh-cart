@@ -1,5 +1,5 @@
-import { useMemo, useState, type FormEvent } from 'react'
-import { ImageIcon, Plus } from 'lucide-react'
+import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { ImageIcon, Plus, Upload } from 'lucide-react'
 import { useHousehold } from '../context/HouseholdContext'
 import { useToast } from '../components/Toast'
 import ProductAvatar from '../components/ProductAvatar'
@@ -7,6 +7,7 @@ import PhotoPicker, { type PhotoOption } from '../components/PhotoPicker'
 import { CategoryHeader, Empty, PageTitle, Pill, cardCls, inputCls, primaryBtn } from '../components/ui'
 import { CATEGORIES, CATEGORY_ICONS, UNITS, categoryColors, money, perLabel } from '../lib/util'
 import { SEED_PRODUCTS } from '../lib/seed'
+import { isUploadedPhoto, photoToDataUrl } from '../lib/photo'
 import type { Category, Unit } from '../lib/types'
 
 export default function Catalog() {
@@ -24,6 +25,23 @@ export default function Catalog() {
   const [imageUrl, setImageUrl] = useState('')
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<'All' | Category>('All')
+  const [uploading, setUploading] = useState(false)
+  const fileInput = useRef<HTMLInputElement>(null)
+
+  const onFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = '' // allow picking the same file again
+    if (!file) return
+    setUploading(true)
+    try {
+      setImageUrl(await photoToDataUrl(file))
+      toast('Photo ready. Save the product to keep it.')
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not use that photo')
+    } finally {
+      setUploading(false)
+    }
+  }
 
   // Every photo already known to the app: this household's products plus the default catalog
   const photoOptions = useMemo<PhotoOption[]>(() => {
@@ -183,7 +201,16 @@ export default function Catalog() {
 
           <div className="space-y-1.5">
             <span className="block text-[10px] font-semibold text-slate-500">Photo</span>
-            <div className="flex gap-2">
+            <input ref={fileInput} type="file" accept="image/*" className="hidden" onChange={onFile} />
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => fileInput.current?.click()}
+                disabled={uploading}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-[11px] font-bold text-white hover:bg-emerald-700 disabled:opacity-60"
+              >
+                <Upload className="h-3.5 w-3.5" /> {uploading ? 'Processing…' : 'Upload photo'}
+              </button>
               <button type="button" onClick={() => setPickerOpen(true)} className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-bold text-emerald-700 hover:bg-emerald-100">
                 <ImageIcon className="h-3.5 w-3.5" /> Choose photo
               </button>
@@ -193,7 +220,11 @@ export default function Catalog() {
                 </button>
               )}
             </div>
-            <input className={inputCls} type="url" value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} placeholder="…or paste an image link (https://…)" />
+            {isUploadedPhoto(imageUrl) ? (
+              <p className="rounded-xl border border-emerald-200/70 bg-emerald-50 px-3 py-2 text-[11px] font-semibold text-emerald-700">Using your uploaded photo</p>
+            ) : (
+              <input className={inputCls} type="url" value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} placeholder="…or paste an image link (https://…)" />
+            )}
           </div>
 
           <div className="flex gap-2">
