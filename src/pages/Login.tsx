@@ -26,6 +26,7 @@ export default function Login() {
       await fn()
     } catch (e) {
       const code = (e as { code?: string }).code ?? ''
+      console.error('[FreshCart] auth error', code || '(no code)', e)
       setError(friendlyAuthError(code))
     } finally {
       setBusy(false)
@@ -68,8 +69,9 @@ export default function Login() {
 
         {!firebaseConfigured && (
           <div className="mb-4 rounded-2xl border border-amber-300 bg-amber-50 p-3 text-[11px] leading-relaxed text-amber-900">
-            <strong>Firebase isn&apos;t configured yet.</strong> Copy <code>.env.example</code> to <code>.env.local</code>{' '}
-            and fill in your Firebase web app keys (see README), then restart the dev server.
+            <strong>Firebase isn&apos;t configured yet.</strong> On Vercel, add the six <code>VITE_FIREBASE_*</code>{' '}
+            variables under Project Settings &gt; Environment Variables, then redeploy. Locally, copy{' '}
+            <code>.env.example</code> to <code>.env.local</code>, fill in your Firebase web app keys and restart the dev server.
           </div>
         )}
 

@@ -81,6 +81,9 @@ export function listSpend(list: ShoppingList, products: Map<string, Product>): n
 }
 
 export function friendlyAuthError(code: string): string {
+  if (code.startsWith('auth/requests-from-referer-')) {
+    return 'This site is blocked by the Firebase API key restrictions. Add this domain to the key in Google Cloud console.'
+  }
   switch (code) {
     case 'auth/invalid-credential':
     case 'auth/wrong-password':
@@ -91,23 +94,41 @@ export function friendlyAuthError(code: string): string {
       return 'An account with that email already exists. Try signing in.'
     case 'auth/weak-password':
       return 'Password must be at least 6 characters.'
+    case 'auth/missing-password':
+      return 'Enter a password.'
     case 'auth/invalid-email':
+    case 'auth/missing-email':
       return 'That email address does not look right.'
+    case 'auth/user-disabled':
+      return 'This account has been disabled.'
     case 'auth/too-many-requests':
+    case 'auth/quota-exceeded':
       return 'Too many attempts. Wait a moment and try again.'
     case 'auth/network-request-failed':
       return 'No connection. Check your signal and try again.'
     case 'auth/popup-closed-by-user':
     case 'auth/cancelled-popup-request':
+    case 'auth/user-cancelled':
       return ''
     case 'auth/popup-blocked':
       return 'Your browser blocked the Google sign-in window. Allow pop-ups and try again.'
     case 'auth/unauthorized-domain':
-      return 'This site is not an authorized domain in Firebase Authentication settings.'
+      return 'This site is not an authorized domain. Add it in Firebase console under Authentication > Settings > Authorized domains.'
     case 'auth/operation-not-allowed':
-      return 'This sign-in method is not enabled in Firebase yet.'
+      return 'This sign-in method is turned off. Enable it in Firebase console under Authentication > Sign-in method.'
+    case 'auth/admin-restricted-operation':
+      return 'New sign-ups are turned off for this app in Firebase Authentication settings.'
+    case 'auth/configuration-not-found':
+      return 'Firebase Authentication is not set up for this project yet. Open Authentication in Firebase console and click Get started.'
+    case 'auth/invalid-api-key':
+    case 'auth/api-key-not-valid.-please-pass-a-valid-api-key.':
+      return 'The Firebase API key is invalid. Check VITE_FIREBASE_API_KEY in your environment variables, then redeploy.'
+    case 'auth/app-not-authorized':
+      return 'This app is not authorized to use Firebase Authentication with this API key.'
+    case 'auth/internal-error':
+      return 'Firebase had an internal error. Please try again.'
     default:
-      return 'Something went wrong. Please try again.'
+      return code ? `Something went wrong (${code}). Please try again.` : 'Something went wrong. Please try again.'
   }
 }
 
