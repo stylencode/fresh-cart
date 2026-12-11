@@ -20,6 +20,14 @@ export default function ListPage() {
   const [editTitle, setEditTitle] = useState('')
   const [editDate, setEditDate] = useState('')
   const [query, setQuery] = useState('')
+  // A list that was just created (or a page reload) can take a moment to arrive from the
+  // database. Wait a few seconds before deciding the list doesn't exist.
+  const [gaveUp, setGaveUp] = useState(false)
+  useEffect(() => {
+    setGaveUp(false)
+    const t = window.setTimeout(() => setGaveUp(true), 5000)
+    return () => window.clearTimeout(t)
+  }, [id])
 
   useEffect(() => {
     if (list) setActiveId(list.id)
@@ -42,7 +50,10 @@ export default function ListPage() {
   }, [list, h.productMap])
 
   if (!h.ready) return null
-  if (!list || !totals) return <Navigate to="/" replace />
+  if (!list || !totals) {
+    if (gaveUp) return <Navigate to="/" replace />
+    return <p className="pt-10 text-center text-xs font-semibold text-slate-400">Opening list…</p>
+  }
 
   const locked = list.receiptSaved
   const q = query.trim().toLowerCase()
