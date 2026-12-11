@@ -60,3 +60,17 @@ export const inputCls =
 export const primaryBtn =
   'inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white shadow-md shadow-emerald-600/20 transition hover:bg-emerald-700 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60'
 export const cardCls = 'rounded-3xl border border-slate-200/80 bg-white p-3.5 shadow-2xs'
+
+/** Category separator used to group products in the Catalog and Pantry. */
+export function CategoryHeader({ icon, name, count, className = '' }: { icon: string; name: string; count: number; className?: string }) {
+  return (
+    <div className={`mb-1.5 flex items-center gap-2 px-1 ${className}`}>
+      <span className="text-sm" aria-hidden="true">
+        {icon}
+      </span>
+      <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">{name}</span>
+      <span className="h-px flex-1 bg-slate-200" />
+      <span className="text-[10px] font-semibold text-slate-400">{count}</span>
+    </div>
+  )
+}

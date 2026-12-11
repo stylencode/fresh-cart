@@ -4,7 +4,7 @@ import { useHousehold } from '../context/HouseholdContext'
 import { useToast } from '../components/Toast'
 import ProductAvatar from '../components/ProductAvatar'
 import PhotoPicker, { type PhotoOption } from '../components/PhotoPicker'
-import { Empty, PageTitle, Pill, cardCls, inputCls, primaryBtn } from '../components/ui'
+import { CategoryHeader, Empty, PageTitle, Pill, cardCls, inputCls, primaryBtn } from '../components/ui'
 import { CATEGORIES, CATEGORY_ICONS, UNITS, categoryColors, money, perLabel } from '../lib/util'
 import { SEED_PRODUCTS } from '../lib/seed'
 import type { Category, Unit } from '../lib/types'
@@ -231,26 +231,37 @@ export default function Catalog() {
         ))}
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-4">
         {shown.length === 0 && <Empty title="No matching products found" hint="Try clearing your filter or tap Add Product." />}
-        {shown.map((p) => (
-          <div key={p.id} className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white p-2.5 shadow-2xs">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <ProductAvatar product={p} size="h-10 w-10" />
-              <div className="min-w-0">
-                <p className="truncate text-xs font-bold text-slate-900">{p.name}</p>
-                <div className="mt-0.5 flex items-center gap-1.5">
-                  <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${categoryColors[p.category] ?? 'bg-slate-100 text-slate-700'}`}>{p.category}</span>
-                  <span className="text-[11px] font-extrabold text-emerald-700">{money(p.price)}</span>
-                  <span className="truncate text-[10px] text-slate-400">/ {perLabel(p)}</span>
-                </div>
+        {CATEGORIES.map((cat) => {
+          const rows = shown.filter((p) => p.category === cat)
+          if (rows.length === 0) return null
+          return (
+            <div key={cat}>
+              <CategoryHeader icon={CATEGORY_ICONS[cat]} name={cat} count={rows.length} />
+              <div className="space-y-2">
+                {rows.map((p) => (
+                  <div key={p.id} className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white p-2.5 shadow-2xs">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <ProductAvatar product={p} size="h-10 w-10" />
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-bold text-slate-900">{p.name}</p>
+                        <div className="mt-0.5 flex items-center gap-1.5">
+                          <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${categoryColors[p.category] ?? 'bg-slate-100 text-slate-700'}`}>{p.category}</span>
+                          <span className="text-[11px] font-extrabold text-emerald-700">{money(p.price)}</span>
+                          <span className="truncate text-[10px] text-slate-400">/ {perLabel(p)}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <button type="button" onClick={() => edit(p.id)} className="shrink-0 rounded-xl bg-slate-100 px-2.5 py-1.5 text-[10px] font-bold text-slate-700 transition hover:bg-slate-200">
+                      Edit
+                    </button>
+                  </div>
+                ))}
               </div>
             </div>
-            <button type="button" onClick={() => edit(p.id)} className="shrink-0 rounded-xl bg-slate-100 px-2.5 py-1.5 text-[10px] font-bold text-slate-700 transition hover:bg-slate-200">
-              Edit
-            </button>
-          </div>
-        ))}
+          )
+        })}
       </div>
     </div>
   )
