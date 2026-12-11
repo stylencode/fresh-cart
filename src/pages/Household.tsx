@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { Copy, Database, RefreshCw, Share2 } from 'lucide-react'
+import { Copy, Database, RefreshCw, Share2, Store, X } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useHousehold } from '../context/HouseholdContext'
 import { useToast } from '../components/Toast'
@@ -12,6 +12,7 @@ export default function Household() {
   const { household, members, updateSettings, regenerateJoinCode, leaveHousehold } = useHousehold()
   const toast = useToast()
   const [budget, setBudget] = useState('')
+  const [newStore, setNewStore] = useState('')
 
   useEffect(() => {
     if (household) setBudget(String(household.monthlyBudget))
@@ -29,6 +30,26 @@ export default function Household() {
     }
     updateSettings({ monthlyBudget: Number(n.toFixed(2)) })
     toast(`Monthly budget set to ${money(n)}`)
+  }
+
+  const stores = household.stores
+
+  const addStore = (e: FormEvent) => {
+    e.preventDefault()
+    const name = newStore.trim()
+    if (!name) return
+    if (stores.some((s) => s.toLowerCase() === name.toLowerCase())) {
+      toast(`${name} is already in your stores`)
+      return
+    }
+    updateSettings({ stores: [...stores, name] })
+    setNewStore('')
+    toast(`Added ${name}`)
+  }
+
+  const removeStore = (name: string) => {
+    updateSettings({ stores: stores.filter((s) => s !== name) })
+    toast(`Removed ${name}`)
   }
 
   const copy = async () => {
@@ -89,6 +110,32 @@ export default function Household() {
           </button>
         </div>
       </div>
+
+      <form onSubmit={addStore} className={`${cardCls} space-y-2.5`}>
+        <div className="flex items-center justify-between">
+          <span className="flex items-center gap-1.5 text-xs font-extrabold text-slate-800">
+            <Store className="h-3.5 w-3.5 text-emerald-600" /> Stores
+          </span>
+          <span className="text-[11px] font-semibold text-slate-400">Shown when you create a list</span>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {stores.length === 0 && <p className="text-[11px] text-slate-500">No stores yet. Add the ones you shop at.</p>}
+          {stores.map((s) => (
+            <span key={s} className="inline-flex items-center gap-1 rounded-xl border border-emerald-200/70 bg-emerald-50 py-1 pl-2.5 pr-1 text-[11px] font-bold text-emerald-800">
+              {s}
+              <button type="button" onClick={() => removeStore(s)} aria-label={`Remove ${s}`} className="flex h-5 w-5 items-center justify-center rounded-lg text-emerald-600 hover:bg-rose-100 hover:text-rose-600">
+                <X className="h-3 w-3" />
+              </button>
+            </span>
+          ))}
+        </div>
+        <div className="flex items-center gap-2">
+          <input className={`${inputCls} flex-1`} value={newStore} onChange={(e) => setNewStore(e.target.value)} placeholder="Add a store, e.g. H Mart" maxLength={40} />
+          <button type="submit" className={primaryBtn}>
+            Add
+          </button>
+        </div>
+      </form>
 
       <label className={`${cardCls} flex cursor-pointer items-center justify-between gap-3`}>
         <div>

@@ -7,7 +7,7 @@ import { useToast } from '../components/Toast'
 import ProductAvatar from '../components/ProductAvatar'
 import { Empty, inputCls, primaryBtn } from '../components/ui'
 import { useActiveListId } from '../lib/activeList'
-import { STORES, formatDate, greeting, initials, listSpend, listTotals, money, monthKey, todayIso } from '../lib/util'
+import { DEFAULT_STORES, formatDate, greeting, initials, listSpend, listTotals, money, monthKey, todayIso } from '../lib/util'
 
 export default function Dashboard() {
   const { user } = useAuth()
@@ -18,13 +18,13 @@ export default function Dashboard() {
 
   const [open, setOpen] = useState(false)
   const [title, setTitle] = useState('')
-  const [store, setStore] = useState(STORES[0])
+  const [store, setStore] = useState('')
   const [date, setDate] = useState(todayIso())
-  const [cap, setCap] = useState('')
   const [busy, setBusy] = useState(false)
 
   const name = user?.displayName || user?.email?.split('@')[0] || 'there'
   const pantryOn = household?.pantryEnabled ?? true
+  const storeOptions = [...(household?.stores?.length ? household.stores : DEFAULT_STORES), 'Other']
 
   const { spent, itemsLeft } = useMemo(() => {
     const thisMonth = monthKey(todayIso())
@@ -54,16 +54,13 @@ export default function Dashboard() {
     if (!title.trim()) return
     setBusy(true)
     try {
-      const capNum = parseFloat(cap)
       const id = createList({
         title: title.trim(),
-        store,
+        store: store || storeOptions[0] || '',
         date: date || todayIso(),
-        tripCap: Number.isFinite(capNum) && capNum > 0 ? capNum : null,
       })
       setOpen(false)
       setTitle('')
-      setCap('')
       toast(
         pantryOn
           ? autoAddCount > 0
@@ -159,11 +156,11 @@ export default function Dashboard() {
             </button>
           </div>
           <input className={inputCls} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Sunday Brunch Prep" autoFocus required />
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2">
             <label>
               <span className="mb-1 block text-[10px] font-semibold text-slate-500">Store</span>
-              <select className={inputCls} value={store} onChange={(e) => setStore(e.target.value)}>
-                {STORES.map((s) => (
+              <select className={inputCls} value={store || storeOptions[0] || ''} onChange={(e) => setStore(e.target.value)}>
+                {storeOptions.map((s) => (
                   <option key={s}>{s}</option>
                 ))}
               </select>
@@ -171,10 +168,6 @@ export default function Dashboard() {
             <label>
               <span className="mb-1 block text-[10px] font-semibold text-slate-500">List Date</span>
               <input type="date" className={inputCls} value={date} onChange={(e) => setDate(e.target.value)} />
-            </label>
-            <label>
-              <span className="mb-1 block text-[10px] font-semibold text-slate-500">Trip Cap ($)</span>
-              <input type="number" inputMode="decimal" min="1" step="5" className={inputCls} value={cap} onChange={(e) => setCap(e.target.value)} placeholder="75" />
             </label>
           </div>
           <p className={`rounded-xl border px-2.5 py-1.5 text-[10px] font-medium ${pantryOn ? 'border-emerald-200/70 bg-emerald-50 text-emerald-700' : 'border-slate-200/80 bg-slate-100 text-slate-600'}`}>
@@ -195,7 +188,6 @@ export default function Dashboard() {
         {lists.map((list) => {
           const { totalEst, unchecked, count } = listTotals(list, productMap)
           const selected = list.id === activeId
-          const overCap = list.tripCap != null && totalEst > list.tripCap
           const thumbs = Object.keys(list.items)
             .map((pid) => productMap.get(pid))
             .filter((p): p is NonNullable<typeof p> => Boolean(p))
@@ -250,10 +242,9 @@ export default function Dashboard() {
                   </span>
                 </div>
                 <div className="text-right">
-                  <span className={`text-xs font-extrabold ${overCap ? 'text-rose-600' : 'text-emerald-700'}`}>
+                  <span className="text-xs font-extrabold text-emerald-700">
                     {money(list.receiptSaved && list.actualSpend != null ? list.actualSpend : totalEst)}
                   </span>
-                  {list.tripCap != null && <p className={`text-[10px] font-medium ${overCap ? 'text-rose-500' : 'text-slate-400'}`}>Cap ${list.tripCap.toFixed(0)}</p>}
                 </div>
               </div>
             </div>

@@ -6,6 +6,7 @@ import { useToast } from '../components/Toast'
 import ProductAvatar from '../components/ProductAvatar'
 import { Empty, PageTitle, Pill, inputCls, primaryBtn } from '../components/ui'
 import type { PantryStatus } from '../lib/types'
+import { CATEGORIES, CATEGORY_ICONS } from '../lib/util'
 
 const ORDER: PantryStatus[] = ['Full', 'Running Low', 'Out of Stock']
 const STYLES: Record<PantryStatus, string> = {
@@ -62,11 +63,19 @@ export default function Pantry() {
         ) : (
           <div className="flex items-center gap-2">
             <select className={`${inputCls} flex-1 py-2.5`} value={selected} onChange={(e) => setPick(e.target.value)}>
-              {available.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.emoji} {p.name}
-                </option>
-              ))}
+              {CATEGORIES.map((c) => {
+                const inCat = available.filter((p) => p.category === c)
+                if (inCat.length === 0) return null
+                return (
+                  <optgroup key={c} label={`${CATEGORY_ICONS[c]} ${c}`}>
+                    {inCat.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )
+              })}
             </select>
             <button
               type="button"
