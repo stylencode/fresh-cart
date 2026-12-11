@@ -4,7 +4,7 @@ import {
   deleteDoc,
   deleteField,
   doc,
-  getDoc,
+  getDocFromServer,
   onSnapshot,
   serverTimestamp,
   setDoc,
@@ -14,7 +14,7 @@ import {
 import { db } from '../lib/firebase'
 import { useAuth } from './AuthContext'
 import { SEED_PRODUCTS } from '../lib/seed'
-import { listTotals, track } from '../lib/util'
+import { listTotals, track, withTimeout } from '../lib/util'
 import type {
   Household,
   Member,
@@ -70,6 +70,9 @@ function makeJoinCode(): string {
   return Array.from(bytes, (b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('')
 }
 
+/** How long to wait for the server before trusting an empty answer from the local cache. */
+const SERVER_WAIT_MS = 10_000
+
 const qtyNoteFor = (status: PantryStatus, unit: string) =>
   status === 'Full' ? `Stocked (${unit})` : status === 'Running Low' ? 'Low supply' : '0 remaining'
 
@@ -91,14 +94,28 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     setProfileLoaded(false)
     setHouseholdId(null)
     if (!uid) return
-    return onSnapshot(
+    // On a new device the local cache is empty, so the first answer says "no household" before
+    // the server has replied. Wait for the server (or a timeout) before trusting an empty profile,
+    // otherwise a returning user is sent to onboarding and may create a second household.
+    const fallback = window.setTimeout(() => setProfileLoaded(true), SERVER_WAIT_MS)
+    const unsub = onSnapshot(
       doc(db, 'users', uid),
+      { includeMetadataChanges: true },
       (snap) => {
-        setHouseholdId((snap.data()?.householdId as string | undefined) ?? null)
+        const id = (snap.data()?.householdId as string | undefined) ?? null
+        if (!id && snap.metadata.fromCache) return
+        setHouseholdId(id)
         setProfileLoaded(true)
       },
-      () => setProfileLoaded(true),
+      (err) => {
+        console.error('[FreshCart] profile listener failed', err)
+        setProfileLoaded(true)
+      },
     )
+    return () => {
+      window.clearTimeout(fallback)
+      unsub()
+    }
   }, [uid])
 
   // 2) Subscribe to everything in that household
@@ -111,9 +128,13 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     setHouseholdLoaded(false)
     if (!householdId) return
     const base = `households/${householdId}`
+    const fallback = window.setTimeout(() => setHouseholdLoaded(true), SERVER_WAIT_MS)
     const unsubs = [
-      onSnapshot(doc(db, base), (snap) => {
+      () => window.clearTimeout(fallback),
+      onSnapshot(doc(db, base), { includeMetadataChanges: true }, (snap) => {
         const d = snap.data()
+        // Same as above: an empty cache is not proof the household is gone.
+        if ((!snap.exists() || !d) && snap.metadata.fromCache) return
         if (!snap.exists() || !d) {
           setHousehold(null)
         } else {
@@ -127,7 +148,10 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
           })
         }
         setHouseholdLoaded(true)
-      }, () => setHouseholdLoaded(true)),
+      }, (err) => {
+        console.error('[FreshCart] household listener failed', err)
+        setHouseholdLoaded(true)
+      }),
       onSnapshot(collection(db, `${base}/members`), (snap) => {
         setMembers(
           snap.docs.map((m) => ({
@@ -185,9 +209,19 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
   const listRef = (listId: string) => doc(db, `households/${need()}/lists/${listId}`)
 
   // ---- household lifecycle -------------------------------------------------
+  /**
+   * Creating or joining a household must reach the server. Without this check the write lands in
+   * the offline cache only: the app looks fine on this device, but nobody else (and no other
+   * device) ever sees the household.
+   */
+  const requireServer = async (uidToCheck: string) => {
+    await withTimeout(getDocFromServer(doc(db, 'users', uidToCheck)), SERVER_WAIT_MS)
+  }
+
   const createHousehold = useCallback(
     async (name: string) => {
       if (!user) throw new Error('Not signed in')
+      await requireServer(user.uid)
       const newRef = doc(collection(db, 'households'))
       const code = makeJoinCode()
       const batch = writeBatch(db)
@@ -210,7 +244,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
         batch.set(doc(collection(db, `households/${newRef.id}/products`)), { ...p, imageUrl: '' })
       }
       batch.set(doc(db, 'users', user.uid), { householdId: newRef.id }, { merge: true })
-      await batch.commit()
+      await withTimeout(batch.commit(), 20_000)
     },
     [user],
   )
@@ -219,7 +253,8 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     async (rawCode: string) => {
       if (!user) throw new Error('Not signed in')
       const code = rawCode.trim().toUpperCase().replace(/\s|-/g, '')
-      const codeSnap = await getDoc(doc(db, 'joinCodes', code))
+      await requireServer(user.uid)
+      const codeSnap = await withTimeout(getDocFromServer(doc(db, 'joinCodes', code)), SERVER_WAIT_MS)
       if (!codeSnap.exists()) throw new Error('That join code was not found. Check it and try again.')
       const targetId = codeSnap.data().householdId as string
       const batch = writeBatch(db)
@@ -231,7 +266,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
         joinedAt: serverTimestamp(),
       })
       batch.set(doc(db, 'users', user.uid), { householdId: targetId }, { merge: true })
-      await batch.commit()
+      await withTimeout(batch.commit(), 20_000)
     },
     [user],
   )

@@ -143,3 +143,39 @@ export function track(p: Promise<unknown>): void {
     window.dispatchEvent(new CustomEvent('freshcart:write-error', { detail: err }))
   })
 }
+
+/** Rejects with a Firestore-style 'deadline-exceeded' error if the promise takes longer than ms. */
+export function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const t = setTimeout(() => reject(Object.assign(new Error('Timed out waiting for the server'), { code: 'deadline-exceeded' })), ms)
+    p.then(
+      (v) => {
+        clearTimeout(t)
+        resolve(v)
+      },
+      (e) => {
+        clearTimeout(t)
+        reject(e)
+      },
+    )
+  })
+}
+
+/** Plain-language message for Firestore errors during household setup. */
+export function friendlyHouseholdError(err: unknown, action: 'create' | 'join'): string {
+  const { code = '', message = '' } = (err ?? {}) as { code?: string; message?: string }
+  switch (code) {
+    case 'unavailable':
+    case 'deadline-exceeded':
+    case 'failed-precondition':
+      return "Can't reach the FreshCart database. Check your connection. If you are online, the Firestore database may not be created in Firebase yet, or this device has old offline data."
+    case 'not-found':
+      return 'The Firestore database for this app does not exist yet. Create it in Firebase console under Firestore Database.'
+    case 'permission-denied':
+      return action === 'join'
+        ? 'That join code was not accepted. Ask for a fresh code and try again.'
+        : 'Firebase refused to save the household. Check that the Firestore security rules are published.'
+    default:
+      return code ? `${message || 'Something went wrong.'} (${code})` : message || 'Something went wrong. Please try again.'
+  }
+}

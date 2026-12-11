@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import { useHousehold } from '../context/HouseholdContext'
 import { useToast } from '../components/Toast'
 import { inputCls, primaryBtn } from '../components/ui'
+import { friendlyHouseholdError } from '../lib/util'
 
 export default function Onboarding() {
   const { user, signOut } = useAuth()
@@ -32,12 +33,8 @@ export default function Onboarding() {
         toast('Joined household')
       }
     } catch (err) {
-      const e2 = err as { code?: string; message?: string }
-      setError(
-        e2.code === 'permission-denied'
-          ? 'That join code was not accepted. Ask for a fresh code and try again.'
-          : (e2.message ?? 'Something went wrong. Please try again.'),
-      )
+      console.error('[FreshCart] household setup failed', err)
+      setError(friendlyHouseholdError(err, tab))
     } finally {
       setBusy(false)
     }
