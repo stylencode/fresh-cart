@@ -1,0 +1,88 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // For reads and for edits to an existing household.
+    function isMember(hid) {
+      return signedIn() &&
+        exists(/databases/$(database)/documents/households/$(hid)/members/$(request.auth.uid));
+    }
+
+    // For writes: also true when the membership doc is created in the SAME batch
+    // (creating a household and seeding its catalog, or joining with a code).
+    function isMemberAfter(hid) {
+      return signedIn() &&
+        existsAfter(/databases/$(database)/documents/households/$(hid)/members/$(request.auth.uid));
+    }
+
+    // Each user can read and write only their own profile (it just stores their householdId).
+    match /users/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Join codes: a signed-in user can look up ONE code they already know (get),
+    // but nobody can list or browse them.
+    match /joinCodes/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      // Only the owner of the target household can create or delete its codes.
+      allow create: if signedIn() &&
+        getAfter(/databases/$(database)/documents/households/$(request.resource.data.householdId)).data.ownerId == request.auth.uid;
+      allow delete: if signedIn() &&
+        get(/databases/$(database)/documents/households/$(resource.data.householdId)).data.ownerId == request.auth.uid;
+      allow update: if false;
+    }
+
+    match /households/{hid} {
+      allow read: if isMember(hid);
+      allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid;
+      // Members can change settings, but never the owner.
+      allow update: if isMember(hid) && request.resource.data.ownerId == resource.data.ownerId;
+      allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+
+      match /members/{uid} {
+        allow read: if isMember(hid);
+
+        // 1) The creator adds themselves as owner in the same batch that creates the household.
+        // 2) Anyone holding a valid join code can add themselves as a regular member.
+        allow create: if signedIn() && request.auth.uid == uid && (
+          (
+            request.resource.data.role == 'owner' &&
+            getAfter(/databases/$(database)/documents/households/$(hid)).data.ownerId == uid
+          ) || (
+            request.resource.data.role == 'member' &&
+            get(/databases/$(database)/documents/joinCodes/$(request.resource.data.viaCode)).data.householdId == hid
+          )
+        );
+
+        // Members can update their own display info (never their role).
+        allow update: if signedIn() && request.auth.uid == uid &&
+          request.resource.data.role == resource.data.role;
+
+        // A member can leave; the owner can remove others.
+        allow delete: if signedIn() && (
+          request.auth.uid == uid ||
+          get(/databases/$(database)/documents/households/$(hid)).data.ownerId == request.auth.uid
+        );
+      }
+
+      match /products/{id} {
+        allow read: if isMember(hid);
+        allow write: if isMemberAfter(hid);
+      }
+      match /lists/{id} {
+        allow read: if isMember(hid);
+        allow write: if isMemberAfter(hid);
+      }
+      match /pantry/{id} {
+        allow read: if isMember(hid);
+        allow write: if isMemberAfter(hid);
+      }
+    }
+  }
+}

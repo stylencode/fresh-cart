@@ -1,0 +1,124 @@
+import type { Category, Product, ShoppingList } from './types'
+
+export const CATEGORIES: Category[] = ['Produce', 'Dairy & Eggs', 'Bakery', 'Meat & Seafood', 'Pantry', 'Beverages']
+export const UNITS = ['pcs', 'lbs', 'oz', 'bunch', 'carton', 'bag'] as const
+export const STORES = ["Trader Joe's", 'Whole Foods', 'King Soopers', 'Costco', 'Safeway', 'Target', 'Other']
+export const EMOJI_PRESETS = ['🥑', '🍎', '🍓', '🥛', '🧀', '🥖', '🥐', '🥩', '🍗', '🐟', '🫒', '🥬', '🍅', '☕', '🧃', '🥤', '🥚', '🍝']
+
+export const categoryColors: Record<Category, string> = {
+  Produce: 'bg-emerald-100 text-emerald-800',
+  'Dairy & Eggs': 'bg-sky-100 text-sky-800',
+  Bakery: 'bg-amber-100 text-amber-800',
+  'Meat & Seafood': 'bg-rose-100 text-rose-800',
+  Pantry: 'bg-orange-100 text-orange-800',
+  Beverages: 'bg-teal-100 text-teal-800',
+}
+
+export const money = (n: number) => `$${n.toFixed(2)}`
+
+export function todayIso(): string {
+  const now = new Date()
+  const offsetMs = now.getTimezoneOffset() * 60000
+  return new Date(now.getTime() - offsetMs).toISOString().split('T')[0]
+}
+
+function parseIso(iso: string): Date {
+  return new Date(`${iso}T00:00:00`)
+}
+
+export function formatDate(iso: string): string {
+  const d = parseIso(iso)
+  if (Number.isNaN(d.getTime())) return iso
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+}
+
+export function monthKey(iso: string): string {
+  return iso.slice(0, 7)
+}
+
+export function formatMonth(key: string): string {
+  const d = parseIso(`${key}-01`)
+  if (Number.isNaN(d.getTime())) return key
+  return d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
+}
+
+export function greeting(): string {
+  const h = new Date().getHours()
+  if (h < 12) return 'Good morning,'
+  if (h < 18) return 'Good afternoon,'
+  return 'Good evening,'
+}
+
+export function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return '?'
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+}
+
+/** Totals for a list: estimated total of every item, and of the checked (in-cart) items. */
+export function listTotals(list: ShoppingList, products: Map<string, Product>) {
+  let totalEst = 0
+  let checkedEst = 0
+  let count = 0
+  let unchecked = 0
+  for (const [pid, item] of Object.entries(list.items)) {
+    const p = products.get(pid)
+    if (!p) continue
+    const line = p.price * item.quantity
+    totalEst += line
+    count += 1
+    if (item.checked) checkedEst += line
+    else unchecked += 1
+  }
+  return { totalEst, checkedEst, count, unchecked }
+}
+
+/** What a completed list counts as spent. */
+export function listSpend(list: ShoppingList, products: Map<string, Product>): number {
+  if (list.receiptSaved && typeof list.actualSpend === 'number') return list.actualSpend
+  return listTotals(list, products).checkedEst
+}
+
+export function friendlyAuthError(code: string): string {
+  switch (code) {
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+    case 'auth/invalid-login-credentials':
+      return 'Email or password is incorrect.'
+    case 'auth/email-already-in-use':
+      return 'An account with that email already exists. Try signing in.'
+    case 'auth/weak-password':
+      return 'Password must be at least 6 characters.'
+    case 'auth/invalid-email':
+      return 'That email address does not look right.'
+    case 'auth/too-many-requests':
+      return 'Too many attempts. Wait a moment and try again.'
+    case 'auth/network-request-failed':
+      return 'No connection. Check your signal and try again.'
+    case 'auth/popup-closed-by-user':
+    case 'auth/cancelled-popup-request':
+      return ''
+    case 'auth/popup-blocked':
+      return 'Your browser blocked the Google sign-in window. Allow pop-ups and try again.'
+    case 'auth/unauthorized-domain':
+      return 'This site is not an authorized domain in Firebase Authentication settings.'
+    case 'auth/operation-not-allowed':
+      return 'This sign-in method is not enabled in Firebase yet.'
+    default:
+      return 'Something went wrong. Please try again.'
+  }
+}
+
+/**
+ * Firestore writes only resolve once the server confirms them, which never happens while offline.
+ * The app updates instantly from the local cache, so writes are fire-and-forget; if the server
+ * later rejects one (e.g. permissions), surface it through a window event the Toast listens for.
+ */
+export function track(p: Promise<unknown>): void {
+  p.catch((err) => {
+    console.error('Write failed', err)
+    window.dispatchEvent(new CustomEvent('freshcart:write-error', { detail: err }))
+  })
+}
