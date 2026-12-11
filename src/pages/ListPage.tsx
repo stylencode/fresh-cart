@@ -6,7 +6,7 @@ import { useToast } from '../components/Toast'
 import ProductAvatar from '../components/ProductAvatar'
 import { BackButton, inputCls, primaryBtn } from '../components/ui'
 import { useActiveListId } from '../lib/activeList'
-import { categoryColors, formatDate, listTotals, money } from '../lib/util'
+import { CATEGORIES, CATEGORY_ICONS, categoryColors, formatDate, listTotals, money, priceLabel } from '../lib/util'
 import type { Product } from '../lib/types'
 
 export default function ListPage() {
@@ -20,6 +20,14 @@ export default function ListPage() {
   const [editTitle, setEditTitle] = useState('')
   const [editDate, setEditDate] = useState('')
   const [query, setQuery] = useState('')
+  // A list that was just created (or a page reload) can take a moment to arrive from the
+  // database. Wait a few seconds before deciding the list doesn't exist.
+  const [gaveUp, setGaveUp] = useState(false)
+  useEffect(() => {
+    setGaveUp(false)
+    const t = window.setTimeout(() => setGaveUp(true), 5000)
+    return () => window.clearTimeout(t)
+  }, [id])
 
   useEffect(() => {
     if (list) setActiveId(list.id)
@@ -42,14 +50,14 @@ export default function ListPage() {
   }, [list, h.productMap])
 
   if (!h.ready) return null
-  if (!list || !totals) return <Navigate to="/" replace />
+  if (!list || !totals) {
+    if (gaveUp) return <Navigate to="/" replace />
+    return <p className="pt-10 text-center text-xs font-semibold text-slate-400">Opening list…</p>
+  }
 
   const locked = list.receiptSaved
   const q = query.trim().toLowerCase()
   const matches = q ? h.products.filter((p) => p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q)).slice(0, 8) : []
-  const cap = list.tripCap
-  const capPct = cap ? Math.min(100, Math.round((totals.checkedEst / cap) * 100)) : 0
-  const overCap = cap != null && totals.checkedEst > cap
 
   const openEdit = () => {
     if (locked) {
@@ -160,19 +168,6 @@ export default function ListPage() {
             </p>
           </div>
         </div>
-        {cap != null && (
-          <div className="mt-3">
-            <div className="mb-1 flex justify-between text-[10px] font-semibold">
-              <span className="text-slate-400">Trip cap</span>
-              <span className={overCap ? 'text-rose-300' : 'text-emerald-300'}>
-                {money(totals.checkedEst)} / {money(cap)}
-              </span>
-            </div>
-            <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800">
-              <div className={`h-full rounded-full transition-all duration-300 ${overCap ? 'bg-rose-400' : 'bg-emerald-400'}`} style={{ width: `${capPct}%` }} />
-            </div>
-          </div>
-        )}
       </div>
 
       <div className="relative mb-4">
@@ -198,7 +193,7 @@ export default function ListPage() {
                     <div className="min-w-0">
                       <p className="truncate text-xs font-bold text-slate-800">{p.name}</p>
                       <p className="text-[10px] text-slate-400">
-                        {p.category} • {money(p.price)}
+                        {p.category} • {priceLabel(p)}
                       </p>
                     </div>
                   </div>
@@ -217,10 +212,12 @@ export default function ListPage() {
             <p className="mt-0.5 text-[11px] text-slate-400">Search above to add groceries from your catalog.</p>
           </div>
         )}
-        {[...groups.entries()].map(([cat, rows]) => (
+        {[...groups.entries()].sort(([a], [b]) => CATEGORIES.indexOf(a as never) - CATEGORIES.indexOf(b as never)).map(([cat, rows]) => (
           <div key={cat}>
             <div className="mb-1.5 flex items-center justify-between px-1">
-              <span className={`rounded-md px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ${categoryColors[cat as keyof typeof categoryColors] ?? 'bg-slate-100 text-slate-600'}`}>{cat} Aisle</span>
+              <span className={`rounded-md px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ${categoryColors[cat as keyof typeof categoryColors] ?? 'bg-slate-100 text-slate-600'}`}>
+                {CATEGORY_ICONS[cat as keyof typeof CATEGORY_ICONS] ?? '🛒'} {cat} Aisle
+              </span>
               <span className="text-[10px] font-semibold text-slate-400">
                 {rows.length} {rows.length === 1 ? 'item' : 'items'}
               </span>
@@ -248,7 +245,7 @@ export default function ListPage() {
                     <div className="min-w-0">
                       <p className={`truncate text-xs font-bold ${checked ? 'text-slate-500 line-through' : 'text-slate-900'}`}>{p.name}</p>
                       <p className="text-[10px] text-slate-500">
-                        {money(p.price)} / {p.unit} • <span className="font-bold text-emerald-700">{money(p.price * quantity)}</span>
+                        {priceLabel(p)} • <span className="font-bold text-emerald-700">{money(p.price * quantity)}</span>
                       </p>
                     </div>
                   </button>

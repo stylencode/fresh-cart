@@ -1,18 +1,95 @@
 import type { Category, Product, ShoppingList } from './types'
 
-export const CATEGORIES: Category[] = ['Produce', 'Dairy & Eggs', 'Bakery', 'Meat & Seafood', 'Pantry', 'Beverages']
+export const CATEGORIES: Category[] = [
+  'Fruits',
+  'Vegetables',
+  'Meat',
+  'Seafood',
+  'Frozen',
+  'Breakfast',
+  'Dairy',
+  'Drinks',
+  'Cans & Jars',
+  'Grains & Pasta',
+  'Baking',
+  'Snacks',
+  'Bakery',
+  'Seasoning',
+  'Sauces',
+  'Personal Care',
+  'Cleaning',
+  'Paper Products',
+]
 export const UNITS = ['pcs', 'lbs', 'oz', 'bunch', 'carton', 'bag'] as const
-export const STORES = ["Trader Joe's", 'Whole Foods', 'King Soopers', 'Costco', 'Safeway', 'Target', 'Other']
-export const EMOJI_PRESETS = ['🥑', '🍎', '🍓', '🥛', '🧀', '🥖', '🥐', '🥩', '🍗', '🐟', '🫒', '🥬', '🍅', '☕', '🧃', '🥤', '🥚', '🍝']
+
+/** Stores a new household starts with. Each household can add or remove stores. */
+export const DEFAULT_STORES = ['King Soopers', 'Safeway', 'Walmart', 'Target', 'Costco', 'Sprouts', 'Whole Foods', "Trader Joe's"]
+
+/** One icon per category, shown on filter chips and on products without a photo. */
+export const CATEGORY_ICONS: Record<Category, string> = {
+  Fruits: '🍎',
+  Vegetables: '🥦',
+  Meat: '🥩',
+  Seafood: '🐟',
+  Frozen: '🧊',
+  Breakfast: '🥣',
+  Dairy: '🧀',
+  Drinks: '🥤',
+  'Cans & Jars': '🥫',
+  'Grains & Pasta': '🍝',
+  Baking: '🧁',
+  Snacks: '🍿',
+  Bakery: '🥖',
+  Seasoning: '🧂',
+  Sauces: '🍯',
+  'Personal Care': '🧴',
+  Cleaning: '🧽',
+  'Paper Products': '🧻',
+}
 
 export const categoryColors: Record<Category, string> = {
-  Produce: 'bg-emerald-100 text-emerald-800',
-  'Dairy & Eggs': 'bg-sky-100 text-sky-800',
-  Bakery: 'bg-amber-100 text-amber-800',
-  'Meat & Seafood': 'bg-rose-100 text-rose-800',
-  Pantry: 'bg-orange-100 text-orange-800',
-  Beverages: 'bg-teal-100 text-teal-800',
+  Fruits: 'bg-rose-100 text-rose-800',
+  Vegetables: 'bg-emerald-100 text-emerald-800',
+  Meat: 'bg-red-100 text-red-800',
+  Seafood: 'bg-cyan-100 text-cyan-800',
+  Frozen: 'bg-sky-100 text-sky-800',
+  Breakfast: 'bg-yellow-100 text-yellow-800',
+  Dairy: 'bg-blue-100 text-blue-800',
+  Drinks: 'bg-teal-100 text-teal-800',
+  'Cans & Jars': 'bg-orange-100 text-orange-800',
+  'Grains & Pasta': 'bg-amber-100 text-amber-800',
+  Baking: 'bg-pink-100 text-pink-800',
+  Snacks: 'bg-fuchsia-100 text-fuchsia-800',
+  Bakery: 'bg-amber-100 text-amber-900',
+  Seasoning: 'bg-lime-100 text-lime-800',
+  Sauces: 'bg-orange-100 text-orange-900',
+  'Personal Care': 'bg-violet-100 text-violet-800',
+  Cleaning: 'bg-indigo-100 text-indigo-800',
+  'Paper Products': 'bg-slate-200 text-slate-700',
 }
+
+/** Categories from before the 18-section catalog, mapped to their closest new category. */
+const LEGACY_CATEGORIES: Record<string, Category> = {
+  Produce: 'Vegetables',
+  'Dairy & Eggs': 'Dairy',
+  'Meat & Seafood': 'Meat',
+  Pantry: 'Cans & Jars',
+  Beverages: 'Drinks',
+}
+
+export function normalizeCategory(raw: unknown): Category {
+  if (typeof raw === 'string') {
+    if ((CATEGORIES as string[]).includes(raw)) return raw as Category
+    if (raw in LEGACY_CATEGORIES) return LEGACY_CATEGORIES[raw]
+  }
+  return 'Cans & Jars'
+}
+
+/** What one price buys: the pack size if set, otherwise the unit. */
+export const perLabel = (p: Pick<Product, 'packSize' | 'unit'>) => p.packSize?.trim() || p.unit
+
+/** e.g. "$3.99 / 6-pack" */
+export const priceLabel = (p: Pick<Product, 'price' | 'packSize' | 'unit'>) => `${money(p.price)} / ${perLabel(p)}`
 
 export const money = (n: number) => `$${n.toFixed(2)}`
 

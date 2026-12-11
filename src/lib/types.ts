@@ -1,4 +1,22 @@
-export type Category = 'Produce' | 'Dairy & Eggs' | 'Bakery' | 'Meat & Seafood' | 'Pantry' | 'Beverages'
+export type Category =
+  | 'Fruits'
+  | 'Vegetables'
+  | 'Meat'
+  | 'Seafood'
+  | 'Frozen'
+  | 'Breakfast'
+  | 'Dairy'
+  | 'Drinks'
+  | 'Cans & Jars'
+  | 'Grains & Pasta'
+  | 'Baking'
+  | 'Snacks'
+  | 'Bakery'
+  | 'Seasoning'
+  | 'Sauces'
+  | 'Personal Care'
+  | 'Cleaning'
+  | 'Paper Products'
 export type Unit = 'pcs' | 'lbs' | 'oz' | 'bunch' | 'carton' | 'bag'
 export type PantryStatus = 'Full' | 'Running Low' | 'Out of Stock'
 
@@ -8,7 +26,8 @@ export interface Product {
   category: Category
   unit: Unit
   price: number
-  emoji: string
+  /** What the price buys, e.g. "6-pack" or "12 oz box". Empty means one unit. */
+  packSize: string
   imageUrl: string
 }
 
@@ -23,6 +42,8 @@ export interface PantryUpdateSnapshot {
   prevQtyNote: string
   /** true when the pantry entry did not change at checkout, so nothing needs restoring */
   wasUnchanged?: boolean
+  /** true when checkout created this pantry entry, so undo removes it */
+  wasAdded?: boolean
 }
 
 export interface ShoppingList {
@@ -31,7 +52,6 @@ export interface ShoppingList {
   store: string
   /** ISO date yyyy-mm-dd, editable by the user, used for expense grouping */
   date: string
-  tripCap: number | null
   receiptSaved: boolean
   actualSpend: number | null
   items: Record<string, ListItem>
@@ -53,6 +73,8 @@ export interface Household {
   joinCode: string
   monthlyBudget: number
   pantryEnabled: boolean
+  /** Stores this household shops at, editable on the Household screen */
+  stores: string[]
 }
 
 export interface Member {

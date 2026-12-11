@@ -13,8 +13,8 @@ import {
 } from 'firebase/firestore'
 import { db } from '../lib/firebase'
 import { useAuth } from './AuthContext'
-import { SEED_PRODUCTS } from '../lib/seed'
-import { listTotals, track, withTimeout } from '../lib/util'
+import { OLD_SAMPLE_NAMES, SEED_PRODUCTS } from '../lib/seed'
+import { DEFAULT_STORES, listTotals, normalizeCategory, track, withTimeout } from '../lib/util'
 import type {
   Household,
   Member,
@@ -41,12 +41,14 @@ interface HouseholdState {
   joinHousehold: (code: string) => Promise<void>
   leaveHousehold: () => void
   regenerateJoinCode: () => void
-  updateSettings: (patch: Partial<Pick<Household, 'monthlyBudget' | 'pantryEnabled' | 'name'>>) => void
+  updateSettings: (patch: Partial<Pick<Household, 'monthlyBudget' | 'pantryEnabled' | 'name' | 'stores'>>) => void
 
   saveProduct: (input: ProductInput, id?: string) => void
   deleteProduct: (id: string) => void
+  /** Adds default catalog products this household doesn't have yet and removes the old unused samples. */
+  loadDefaultCatalog: () => { added: number; removed: number }
 
-  createList: (input: { title: string; store: string; date: string; tripCap: number | null }) => string
+  createList: (input: { title: string; store: string; date: string }) => string
   updateListDetails: (listId: string, patch: { title?: string; date?: string }) => void
   deleteList: (listId: string) => void
   addItem: (listId: string, productId: string) => void
@@ -145,6 +147,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
             joinCode: d.joinCode ?? '',
             monthlyBudget: typeof d.monthlyBudget === 'number' ? d.monthlyBudget : 500,
             pantryEnabled: d.pantryEnabled !== false,
+            stores: Array.isArray(d.stores) ? (d.stores as unknown[]).filter((x): x is string => typeof x === 'string') : DEFAULT_STORES,
           })
         }
         setHouseholdLoaded(true)
@@ -163,7 +166,18 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
         )
       }),
       onSnapshot(collection(db, `${base}/products`), (snap) => {
-        const list = snap.docs.map((p) => ({ id: p.id, ...(p.data() as Omit<Product, 'id'>) }))
+        const list = snap.docs.map((p): Product => {
+          const d = p.data()
+          return {
+            id: p.id,
+            name: d.name ?? 'Product',
+            category: normalizeCategory(d.category),
+            unit: d.unit ?? 'pcs',
+            price: typeof d.price === 'number' ? d.price : 0,
+            packSize: typeof d.packSize === 'string' ? d.packSize : '',
+            imageUrl: typeof d.imageUrl === 'string' ? d.imageUrl : '',
+          }
+        })
         list.sort((a, b) => a.name.localeCompare(b.name))
         setProducts(list)
       }),
@@ -175,7 +189,6 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
             title: d.title ?? 'Untitled list',
             store: d.store ?? '',
             date: d.date ?? '',
-            tripCap: typeof d.tripCap === 'number' ? d.tripCap : null,
             receiptSaved: Boolean(d.receiptSaved),
             actualSpend: typeof d.actualSpend === 'number' ? d.actualSpend : null,
             items: (d.items ?? {}) as ShoppingList['items'],
@@ -231,6 +244,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
         joinCode: code,
         monthlyBudget: 500,
         pantryEnabled: true,
+        stores: DEFAULT_STORES,
         createdAt: serverTimestamp(),
       })
       batch.set(doc(db, `households/${newRef.id}/members/${user.uid}`), {
@@ -241,7 +255,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       })
       batch.set(doc(db, 'joinCodes', code), { householdId: newRef.id, createdAt: serverTimestamp() })
       for (const p of SEED_PRODUCTS) {
-        batch.set(doc(collection(db, `households/${newRef.id}/products`)), { ...p, imageUrl: '' })
+        batch.set(doc(collection(db, `households/${newRef.id}/products`)), { ...p })
       }
       batch.set(doc(db, 'users', user.uid), { householdId: newRef.id }, { merge: true })
       await withTimeout(batch.commit(), 20_000)
@@ -315,8 +329,33 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     track(batch.commit())
   }
 
+  const loadDefaultCatalog: HouseholdState['loadDefaultCatalog'] = () => {
+    const h = need()
+    const key = (n: string) => n.trim().toLowerCase()
+    const have = new Set(products.map((p) => key(p.name)))
+    const inLists = new Set(lists.flatMap((l) => Object.keys(l.items)))
+    const oldNames = new Set(OLD_SAMPLE_NAMES.map(key))
+    const removable = products.filter((p) => oldNames.has(key(p.name)) && !inLists.has(p.id))
+    const toAdd = SEED_PRODUCTS.filter((p) => !have.has(key(p.name)))
+
+    // Firestore allows 500 writes per batch
+    type Op = (b: ReturnType<typeof writeBatch>) => void
+    const ops: Op[] = []
+    for (const p of removable) {
+      ops.push((b) => b.delete(doc(db, `households/${h}/products/${p.id}`)))
+      ops.push((b) => b.delete(doc(db, `households/${h}/pantry/${p.id}`)))
+    }
+    for (const p of toAdd) ops.push((b) => b.set(doc(collection(db, `households/${h}/products`)), { ...p }))
+    for (let i = 0; i < ops.length; i += 450) {
+      const batch = writeBatch(db)
+      ops.slice(i, i + 450).forEach((op) => op(batch))
+      track(batch.commit())
+    }
+    return { added: toAdd.length, removed: removable.length }
+  }
+
   // ---- lists ----------------------------------------------------------------------
-  const createList: HouseholdState['createList'] = ({ title, store, date, tripCap }) => {
+  const createList: HouseholdState['createList'] = ({ title, store, date }) => {
     const h = need()
     const newRef = doc(collection(db, `households/${h}/lists`))
     const items: Record<string, { quantity: number; checked: boolean }> = {}
@@ -331,7 +370,6 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       title,
       store,
       date,
-      tripCap,
       receiptSaved: false,
       actualSpend: null,
       items,
@@ -389,21 +427,29 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     const snapshots: PantryUpdateSnapshot[] = []
     let restocked = 0
     if (household?.pantryEnabled) {
-      for (const entry of pantry) {
-        const item = list.items[entry.productId]
-        if (!item?.checked) continue
-        const prod = productMap.get(entry.productId)
-        snapshots.push({
-          productId: entry.productId,
-          prevStatus: entry.status,
-          prevQtyNote: entry.qtyNote,
-          wasUnchanged: entry.status === 'Full',
-        })
-        batch.update(doc(db, `households/${h}/pantry/${entry.productId}`), {
-          status: 'Full',
-          qtyNote: prod ? `Restocked (${prod.unit})` : 'Restocked',
-        })
-        if (entry.status !== 'Full') restocked += 1
+      // Everything bought (checked off) goes back to Full. Bought products that aren't in the
+      // pantry yet are added as Full, so the pantry fills itself from real trips.
+      const pantryById = new Map(pantry.map((e) => [e.productId, e]))
+      for (const [productId, item] of Object.entries(list.items)) {
+        if (!item.checked) continue
+        const prod = productMap.get(productId)
+        if (!prod) continue
+        const ref = doc(db, `households/${h}/pantry/${productId}`)
+        const entry = pantryById.get(productId)
+        if (entry) {
+          snapshots.push({
+            productId,
+            prevStatus: entry.status,
+            prevQtyNote: entry.qtyNote,
+            wasUnchanged: entry.status === 'Full',
+          })
+          batch.update(ref, { status: 'Full', qtyNote: `Restocked (${prod.packSize || prod.unit})` })
+          if (entry.status !== 'Full') restocked += 1
+        } else {
+          snapshots.push({ productId, prevStatus: 'Full', prevQtyNote: '', wasAdded: true })
+          batch.set(ref, { status: 'Full', qtyNote: `Stocked (${prod.packSize || prod.unit})`, expiresIn: '' })
+          restocked += 1
+        }
       }
     }
     batch.update(listRef(listId), {
@@ -424,6 +470,11 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     for (const snap of list.checkoutSnapshot?.pantryUpdates ?? []) {
       // Skip entries that were deleted from the pantry since checkout
       if (!pantry.some((p) => p.productId === snap.productId)) continue
+      if (snap.wasAdded) {
+        batch.delete(doc(db, `households/${h}/pantry/${snap.productId}`))
+        reverted += 1
+        continue
+      }
       batch.update(doc(db, `households/${h}/pantry/${snap.productId}`), {
         status: snap.prevStatus,
         qtyNote: snap.prevQtyNote,
@@ -478,6 +529,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     updateSettings,
     saveProduct,
     deleteProduct,
+    loadDefaultCatalog,
     createList,
     updateListDetails,
     deleteList,

@@ -4,8 +4,9 @@ import { Trash2 } from 'lucide-react'
 import { useHousehold } from '../context/HouseholdContext'
 import { useToast } from '../components/Toast'
 import ProductAvatar from '../components/ProductAvatar'
-import { Empty, PageTitle, Pill, inputCls, primaryBtn } from '../components/ui'
+import { CategoryHeader, Empty, PageTitle, Pill, inputCls, primaryBtn } from '../components/ui'
 import type { PantryStatus } from '../lib/types'
+import { CATEGORIES, CATEGORY_ICONS } from '../lib/util'
 
 const ORDER: PantryStatus[] = ['Full', 'Running Low', 'Out of Stock']
 const STYLES: Record<PantryStatus, string> = {
@@ -21,7 +22,10 @@ export default function Pantry() {
 
   const available = useMemo(() => {
     const inPantry = new Set(pantry.map((p) => p.productId))
-    return products.filter((p) => !inPantry.has(p.id))
+    // Same order as the picker's category groups, so the default pick is the first one shown
+    return products
+      .filter((p) => !inPantry.has(p.id))
+      .sort((a, b) => CATEGORIES.indexOf(a.category) - CATEGORIES.indexOf(b.category) || a.name.localeCompare(b.name))
   }, [pantry, products])
 
   const entries = useMemo(
@@ -30,6 +34,11 @@ export default function Pantry() {
         .filter((e) => productMap.has(e.productId))
         .sort((a, b) => ORDER.indexOf(b.status) - ORDER.indexOf(a.status) || productMap.get(a.productId)!.name.localeCompare(productMap.get(b.productId)!.name)),
     [pantry, productMap],
+  )
+  const groups = useMemo(
+    () =>
+      CATEGORIES.map((c) => [c, entries.filter((e) => productMap.get(e.productId)!.category === c)] as const).filter(([, rows]) => rows.length > 0),
+    [entries, productMap],
   )
 
   if (household && !household.pantryEnabled) {
@@ -62,11 +71,19 @@ export default function Pantry() {
         ) : (
           <div className="flex items-center gap-2">
             <select className={`${inputCls} flex-1 py-2.5`} value={selected} onChange={(e) => setPick(e.target.value)}>
-              {available.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.emoji} {p.name}
-                </option>
-              ))}
+              {CATEGORIES.map((c) => {
+                const inCat = available.filter((p) => p.category === c)
+                if (inCat.length === 0) return null
+                return (
+                  <optgroup key={c} label={`${CATEGORY_ICONS[c]} ${c}`}>
+                    {inCat.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )
+              })}
             </select>
             <button
               type="button"
@@ -85,42 +102,49 @@ export default function Pantry() {
         )}
       </div>
 
-      <div className="space-y-2.5">
+      <div className="space-y-6">
         {entries.length === 0 && <Empty title="Your pantry is empty" hint="Pick a product above and tap + Add to start tracking staples." />}
-        {entries.map((entry) => {
-          const prod = productMap.get(entry.productId)!
-          return (
-            <div key={entry.productId} className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-2xs">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <ProductAvatar product={prod} size="h-10 w-10" />
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-bold text-slate-900">{prod.name}</p>
-                  <p className="truncate text-[10px] text-slate-500">{entry.qtyNote || '—'}</p>
-                </div>
-              </div>
-              <div className="flex shrink-0 items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setPantryStatus(entry.productId, ORDER[(ORDER.indexOf(entry.status) + 1) % ORDER.length])}
-                  className={`rounded-xl px-2.5 py-1.5 text-[10px] font-bold transition ${STYLES[entry.status]}`}
-                >
-                  {entry.status}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    removeFromPantry(entry.productId)
-                    toast(`Removed ${prod.name} from Pantry`)
-                  }}
-                  aria-label={`Remove ${prod.name}`}
-                  className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 text-slate-400 transition hover:bg-rose-100 hover:text-rose-600"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
+        {groups.map(([cat, rows]) => (
+          <div key={cat}>
+            <CategoryHeader icon={CATEGORY_ICONS[cat]} name={cat} count={rows.length} />
+            <div className="space-y-2.5">
+              {rows.map((entry) => {
+                const prod = productMap.get(entry.productId)!
+                return (
+                  <div key={entry.productId} className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-2xs">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <ProductAvatar product={prod} size="h-10 w-10" />
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-bold text-slate-900">{prod.name}</p>
+                        <p className="truncate text-[10px] text-slate-500">{entry.qtyNote || '—'}</p>
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setPantryStatus(entry.productId, ORDER[(ORDER.indexOf(entry.status) + 1) % ORDER.length])}
+                        className={`rounded-xl px-2.5 py-1.5 text-[10px] font-bold transition ${STYLES[entry.status]}`}
+                      >
+                        {entry.status}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          removeFromPantry(entry.productId)
+                          toast(`Removed ${prod.name} from Pantry`)
+                        }}
+                        aria-label={`Remove ${prod.name}`}
+                        className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 text-slate-400 transition hover:bg-rose-100 hover:text-rose-600"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                )
+              })}
             </div>
-          )
-        })}
+          </div>
+        ))}
       </div>
     </div>
   )

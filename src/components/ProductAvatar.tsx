@@ -1,17 +1,19 @@
 import { useState } from 'react'
 import type { Product } from '../lib/types'
+import { CATEGORY_ICONS } from '../lib/util'
 
 export default function ProductAvatar({
   product,
   size = 'h-11 w-11',
   emojiSize = 'text-xl',
 }: {
-  product: Pick<Product, 'emoji' | 'imageUrl' | 'name'>
+  product: Pick<Product, 'imageUrl' | 'name' | 'category'>
   size?: string
   emojiSize?: string
 }) {
-  const [failed, setFailed] = useState(false)
-  const showImage = Boolean(product.imageUrl) && !failed
+  // Remember which URL failed, so picking a new photo gets a fresh try
+  const [failedUrl, setFailedUrl] = useState<string | null>(null)
+  const showImage = Boolean(product.imageUrl) && failedUrl !== product.imageUrl
   return (
     <div className={`${size} flex shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200/70 bg-cream-100`}>
       {showImage ? (
@@ -20,10 +22,12 @@ export default function ProductAvatar({
           alt={product.name}
           className="h-full w-full object-cover"
           loading="lazy"
-          onError={() => setFailed(true)}
+          onError={() => setFailedUrl(product.imageUrl)}
         />
       ) : (
-        <span className={emojiSize}>{product.emoji || '🛒'}</span>
+        <span className={emojiSize} aria-hidden="true">
+          {CATEGORY_ICONS[product.category] ?? '🛒'}
+        </span>
       )}
     </div>
   )
