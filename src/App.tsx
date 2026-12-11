@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { ShoppingBag } from 'lucide-react'
 import { useAuth } from './context/AuthContext'
 import { useHousehold } from './context/HouseholdContext'
@@ -11,6 +11,7 @@ import Catalog from './pages/Catalog'
 import Pantry from './pages/Pantry'
 import Household from './pages/Household'
 import Expenses from './pages/Expenses'
+import Landing from './pages/Landing'
 
 function Splash() {
   return (
@@ -25,7 +26,10 @@ function Splash() {
 export default function App() {
   const { user, loading } = useAuth()
   const { ready, household } = useHousehold()
+  const { pathname } = useLocation()
 
+  // The landing page is public: it shows whether or not someone is signed in, without waiting for Firebase.
+  if (pathname === '/welcome') return <Landing />
   if (loading) return <Splash />
   if (!user) return <Login />
   if (!ready) return <Splash />

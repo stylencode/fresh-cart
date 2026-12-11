@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { ArrowRight, Eye, EyeOff, Lock, Mail, ShoppingBag, User } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../components/Toast'
 import { firebaseConfigured } from '../lib/firebase'
@@ -175,6 +176,11 @@ export default function Login() {
       </div>
 
       <p className="mt-6 text-center text-[11px] text-slate-400">Your lists sync across everyone in your household.</p>
+      <p className="mt-2 text-center text-[11px]">
+        <Link to="/welcome" className="font-semibold text-emerald-600 hover:text-emerald-700">
+          New here? See what FreshCart can do →
+        </Link>
+      </p>
     </div>
   )
 }

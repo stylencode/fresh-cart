@@ -58,3 +58,44 @@ textarea {
     font-size: inherit;
   }
 }
+
+/* Landing page */
+@keyframes landingFloat {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-18px) rotate(8deg);
+  }
+}
+@keyframes landingBob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+@keyframes landingMarquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.landing-float {
+  animation: landingFloat 7s ease-in-out infinite;
+}
+.landing-bob {
+  animation: landingBob 3.2s ease-in-out infinite;
+}
+.landing-marquee {
+  animation: landingMarquee 60s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing-float,
+  .landing-bob,
+  .landing-marquee {
+    animation: none;
+  }
+}
