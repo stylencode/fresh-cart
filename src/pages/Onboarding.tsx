@@ -67,7 +67,7 @@ export default function Onboarding() {
                 <Home className="h-4 w-4 text-emerald-600" /> Name your household
               </div>
               <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. The Lin Family" maxLength={40} />
-              <p className="text-[11px] text-slate-500">You&apos;ll get a join code to share afterwards. A starter catalog of 12 groceries is added for you.</p>
+              <p className="text-[11px] text-slate-500">You&apos;ll get a join code to share afterwards. The default catalog of everyday groceries, with photos and prices, is added for you.</p>
             </>
           ) : (
             <>
