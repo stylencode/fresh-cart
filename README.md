@@ -3,6 +3,8 @@
 A shared grocery-list app: aisle-grouped in-store mode, product catalog, optional pantry tracking,
 trip caps, monthly budget, expenses chart, and household sharing with a join code.
 
+**Docs:** [User guide](docs/USER_GUIDE.md) · [Build and deploy guide](docs/BUILD_AND_DEPLOY.md)
+
 **Stack:** React + TypeScript (Vite) · Tailwind CSS v4 · Firebase Auth + Firestore (offline cache on) · PWA · Vercel
 
 ---
