@@ -231,7 +231,7 @@ export default function Catalog() {
         ))}
       </div>
 
-      <div className="space-y-4">
+      <div className="space-y-6">
         {shown.length === 0 && <Empty title="No matching products found" hint="Try clearing your filter or tap Add Product." />}
         {CATEGORIES.map((cat) => {
           const rows = shown.filter((p) => p.category === cat)

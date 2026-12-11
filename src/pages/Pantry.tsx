@@ -102,7 +102,7 @@ export default function Pantry() {
         )}
       </div>
 
-      <div className="space-y-4">
+      <div className="space-y-6">
         {entries.length === 0 && <Empty title="Your pantry is empty" hint="Pick a product above and tap + Add to start tracking staples." />}
         {groups.map(([cat, rows]) => (
           <div key={cat}>
