@@ -12,6 +12,7 @@ import Pantry from './pages/Pantry'
 import Household from './pages/Household'
 import Expenses from './pages/Expenses'
 import Landing from './pages/Landing'
+import { isStandalone } from './lib/installPrompt'
 
 function Splash() {
   return (
@@ -31,7 +32,12 @@ export default function App() {
   // The landing page is public: it shows whether or not someone is signed in, without waiting for Firebase.
   if (pathname === '/welcome') return <Landing />
   if (loading) return <Splash />
-  if (!user) return <Login />
+  if (!user) {
+    // Visitors who aren't signed in see the welcome page first. The sign-in screen lives at /login,
+    // and the installed app (which opens at /) goes straight to sign-in instead of the welcome page.
+    if (pathname === '/login' || isStandalone()) return <Login />
+    return <Navigate to="/welcome" replace />
+  }
   if (!ready) return <Splash />
   if (!household) return <Onboarding />
 

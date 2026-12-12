@@ -6,7 +6,7 @@ import { useToast } from '../components/Toast'
 import ProductAvatar from '../components/ProductAvatar'
 import { CategoryHeader, Empty, PageTitle, Pill, inputCls, primaryBtn } from '../components/ui'
 import type { PantryStatus } from '../lib/types'
-import { CATEGORIES, CATEGORY_ICONS } from '../lib/util'
+import { CATEGORIES, CATEGORY_ICONS, categoryStripe } from '../lib/util'
 
 const ORDER: PantryStatus[] = ['Full', 'Running Low', 'Out of Stock']
 const STYLES: Record<PantryStatus, string> = {
@@ -111,7 +111,7 @@ export default function Pantry() {
               {rows.map((entry) => {
                 const prod = productMap.get(entry.productId)!
                 return (
-                  <div key={entry.productId} className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-2xs">
+                  <div key={entry.productId} className={`flex items-center justify-between gap-2.5 rounded-2xl border border-l-4 border-slate-200/80 bg-white p-3 shadow-2xs ${categoryStripe[prod.category] ?? 'border-l-slate-300'}`}>
                     <div className="flex min-w-0 items-center gap-2.5">
                       <ProductAvatar product={prod} size="h-10 w-10" />
                       <div className="min-w-0">

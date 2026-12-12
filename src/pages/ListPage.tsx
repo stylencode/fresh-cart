@@ -6,7 +6,7 @@ import { useToast } from '../components/Toast'
 import ProductAvatar from '../components/ProductAvatar'
 import { BackButton, inputCls, primaryBtn } from '../components/ui'
 import { useActiveListId } from '../lib/activeList'
-import { CATEGORIES, CATEGORY_ICONS, categoryColors, formatDate, listTotals, money, priceLabel } from '../lib/util'
+import { CATEGORIES, CATEGORY_ICONS, categoryStripe, categoryText, formatDate, listTotals, money, priceLabel } from '../lib/util'
 import type { Product } from '../lib/types'
 
 export default function ListPage() {
@@ -215,7 +215,7 @@ export default function ListPage() {
         {[...groups.entries()].sort(([a], [b]) => CATEGORIES.indexOf(a as never) - CATEGORIES.indexOf(b as never)).map(([cat, rows]) => (
           <div key={cat}>
             <div className="mb-1.5 flex items-center justify-between px-1">
-              <span className={`rounded-md px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ${categoryColors[cat as keyof typeof categoryColors] ?? 'bg-slate-100 text-slate-600'}`}>
+              <span className={`text-[10px] font-extrabold uppercase tracking-wider ${categoryText[cat as keyof typeof categoryText] ?? 'text-slate-600'}`}>
                 {CATEGORY_ICONS[cat as keyof typeof CATEGORY_ICONS] ?? '🛒'} {cat} Aisle
               </span>
               <span className="text-[10px] font-semibold text-slate-400">
@@ -226,7 +226,7 @@ export default function ListPage() {
               {rows.map(({ product: p, quantity, checked }) => (
                 <div
                   key={p.id}
-                  className={`flex items-center justify-between gap-2 rounded-2xl border p-2.5 transition ${
+                  className={`flex items-center justify-between gap-2 rounded-2xl border border-l-4 p-2.5 transition ${categoryStripe[p.category] ?? 'border-l-slate-300'} ${
                     locked ? 'select-none border-slate-200 bg-slate-100/90 opacity-80' : checked ? 'border-emerald-200 bg-emerald-50/70 opacity-75' : 'border-slate-200/90 bg-white shadow-2xs hover:border-emerald-300'
                   }`}
                 >
