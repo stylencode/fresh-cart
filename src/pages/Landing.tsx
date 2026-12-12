@@ -191,7 +191,7 @@ export default function Landing() {
               Install
             </a>
             <Link
-              to="/"
+              to="/login"
               className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-bold text-white transition hover:bg-slate-700"
             >
               Open app
@@ -225,7 +225,7 @@ export default function Landing() {
             <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row md:justify-start sm:justify-center">
               <InstallButton big onNeedSteps={goInstall} />
               <Link
-                to="/"
+                to="/login"
                 className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-6 py-4 text-base font-bold text-slate-700 shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-300"
               >
                 Try it in the browser <ArrowRight className="h-4 w-4" />

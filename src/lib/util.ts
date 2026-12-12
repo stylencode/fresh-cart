@@ -47,25 +47,48 @@ export const CATEGORY_ICONS: Record<Category, string> = {
   'Paper Products': '🧻',
 }
 
-export const categoryColors: Record<Category, string> = {
-  Fruits: 'bg-rose-100 text-rose-800',
-  Vegetables: 'bg-emerald-100 text-emerald-800',
-  Meat: 'bg-red-100 text-red-800',
-  Seafood: 'bg-cyan-100 text-cyan-800',
-  Frozen: 'bg-sky-100 text-sky-800',
-  Breakfast: 'bg-yellow-100 text-yellow-800',
-  Dairy: 'bg-blue-100 text-blue-800',
-  Drinks: 'bg-teal-100 text-teal-800',
-  'Cans & Jars': 'bg-orange-100 text-orange-800',
-  'Grains & Pasta': 'bg-amber-100 text-amber-800',
-  Baking: 'bg-pink-100 text-pink-800',
-  Snacks: 'bg-fuchsia-100 text-fuchsia-800',
-  Bakery: 'bg-amber-100 text-amber-900',
-  Seasoning: 'bg-lime-100 text-lime-800',
-  Sauces: 'bg-orange-100 text-orange-900',
-  'Personal Care': 'bg-violet-100 text-violet-800',
-  Cleaning: 'bg-indigo-100 text-indigo-800',
-  'Paper Products': 'bg-slate-200 text-slate-700',
+/** Thin left-edge stripe that marks a product row's category without a filled label. */
+export const categoryStripe: Record<Category, string> = {
+  Fruits: 'border-l-rose-400',
+  Vegetables: 'border-l-emerald-500',
+  Meat: 'border-l-red-500',
+  Seafood: 'border-l-cyan-500',
+  Frozen: 'border-l-sky-400',
+  Breakfast: 'border-l-yellow-400',
+  Dairy: 'border-l-blue-400',
+  Drinks: 'border-l-teal-400',
+  'Cans & Jars': 'border-l-orange-400',
+  'Grains & Pasta': 'border-l-amber-400',
+  Baking: 'border-l-pink-400',
+  Snacks: 'border-l-fuchsia-400',
+  Bakery: 'border-l-amber-600',
+  Seasoning: 'border-l-lime-500',
+  Sauces: 'border-l-orange-600',
+  'Personal Care': 'border-l-violet-400',
+  Cleaning: 'border-l-indigo-400',
+  'Paper Products': 'border-l-slate-400',
+}
+
+/** Text color matching each category's stripe, for small aisle labels. */
+export const categoryText: Record<Category, string> = {
+  Fruits: 'text-rose-600',
+  Vegetables: 'text-emerald-700',
+  Meat: 'text-red-600',
+  Seafood: 'text-cyan-700',
+  Frozen: 'text-sky-600',
+  Breakfast: 'text-yellow-700',
+  Dairy: 'text-blue-600',
+  Drinks: 'text-teal-700',
+  'Cans & Jars': 'text-orange-600',
+  'Grains & Pasta': 'text-amber-700',
+  Baking: 'text-pink-600',
+  Snacks: 'text-fuchsia-600',
+  Bakery: 'text-amber-800',
+  Seasoning: 'text-lime-700',
+  Sauces: 'text-orange-700',
+  'Personal Care': 'text-violet-600',
+  Cleaning: 'text-indigo-600',
+  'Paper Products': 'text-slate-600',
 }
 
 /** Categories from before the 18-section catalog, mapped to their closest new category. */
