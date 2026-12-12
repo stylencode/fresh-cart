@@ -7,6 +7,8 @@ import { AuthProvider } from './context/AuthContext'
 import { HouseholdProvider } from './context/HouseholdContext'
 import { ToastProvider } from './components/Toast'
 import { registerSW } from 'virtual:pwa-register'
+// Catches the browser's install prompt early so the landing page's Install button can use it
+import './lib/installPrompt'
 
 // Keep installed copies current: when a new deploy's service worker takes over, the page reloads
 // itself. Check for a new version every 30 minutes and whenever the app comes back to the foreground,
