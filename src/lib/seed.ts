@@ -1,8 +1,8 @@
-import type { Category, Unit } from './types'
+import type { DefaultCategoryId, Unit } from './types'
 
 export interface SeedProduct {
   name: string
-  category: Category
+  category: DefaultCategoryId
   unit: Unit
   price: number
   packSize: string

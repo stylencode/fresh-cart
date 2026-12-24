@@ -79,8 +79,8 @@ Screen: **Household** tab.
 
 Screen: **Household** → **Catalog** (Product Catalog).
 
-1. Browse by category: products are grouped under large category headers (Fruits, Vegetables, Meat, Seafood, Frozen, Breakfast, Dairy, Drinks, Cans & Jars, Grains & Pasta, Baking, Snacks, Bakery, Seasoning, Sauces, Personal Care, Cleaning, Paper Products).
-2. Narrow the list with **Search master catalog…** or tap a category chip in the scrolling row. **All** clears the filter.
+1. Browse by category: products are grouped under large category headers (Fruits, Vegetables, Meat, Seafood, Frozen, Breakfast, Dairy, Drinks, Cans & Jars, Grains & Pasta, Baking, Snacks, Bakery, Seasoning, Sauces, Personal Care, Cleaning, Paper Products). These are the starting categories; you can change them (see **Edit categories** below).
+2. Narrow the list with **Search master catalog…** or tap a category chip in the scrolling row. **All** clears the filter. To change the categories themselves, tap **Edit categories** above the chips: **Add category** creates one with a name, icon and color, and tapping a category lets you rename, restyle or delete it. Deleting a category that has products asks which category they should move to. Changes apply to everyone in the household.
 3. If the **Default catalog available** card shows, tap **Load default catalog** to add the everyday products you don't have yet, with photos and prices. Old sample products are removed unless a list uses them.
 4. Tap **Add Product** to create your own. Fill in the name, price in dollars, category, **Sold by** (pcs, lbs, oz, bunch, carton, bag) and **Pack size** (what the price buys, such as "6-pack" or "12 oz box"). The preview card at the top shows how it will look.
 5. Add a photo three ways: **Upload photo** (camera, photo library or a computer file; it is cropped square and shrunk automatically), **Choose photo** (search the photos already in the catalog), or paste an image link. **Remove photo** clears it. Products without a photo show their category icon.
@@ -110,6 +110,8 @@ Screen: **Lists** tab.
 6. Use **−** and **+** to set quantity, and the trash icon to remove an item.
 7. Tap the pencil at the top right to rename the list or change its date.
 8. Back on the Lists tab, each list card shows its store, date, item count, items left and estimated total. The trash icon deletes a list after a confirmation.
+9. Open lists always stay at the top. Completed trips are shown one month at a time; use the arrows beside the month name to move between months.
+10. Tap the archive icon on a card to put a list away. **Archived** at the top shows everything you archived, and the same icon there restores a list. Archived trips still count in your budget and in Expenses.
 
 ## 8. Shop and complete the trip
 

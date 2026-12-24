@@ -6,7 +6,7 @@ import { useToast } from '../components/Toast'
 import ProductAvatar from '../components/ProductAvatar'
 import { BackButton, inputCls, primaryBtn } from '../components/ui'
 import { useActiveListId } from '../lib/activeList'
-import { CATEGORIES, CATEGORY_ICONS, categoryStripe, categoryText, formatDate, listTotals, money, priceLabel } from '../lib/util'
+import { CATEGORY_COLORS, formatDate, listTotals, money, priceLabel } from '../lib/util'
 import type { Product } from '../lib/types'
 
 export default function ListPage() {
@@ -57,7 +57,7 @@ export default function ListPage() {
 
   const locked = list.receiptSaved
   const q = query.trim().toLowerCase()
-  const matches = q ? h.products.filter((p) => p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q)).slice(0, 8) : []
+  const matches = q ? h.products.filter((p) => p.name.toLowerCase().includes(q) || h.categoryMap.get(p.category)?.name.toLowerCase().includes(q)).slice(0, 8) : []
 
   const openEdit = () => {
     if (locked) {
@@ -193,7 +193,7 @@ export default function ListPage() {
                     <div className="min-w-0">
                       <p className="truncate text-xs font-bold text-slate-800">{p.name}</p>
                       <p className="text-[10px] text-slate-400">
-                        {p.category} • {priceLabel(p)}
+                        {h.categoryMap.get(p.category)?.name} • {priceLabel(p)}
                       </p>
                     </div>
                   </div>
@@ -212,11 +212,11 @@ export default function ListPage() {
             <p className="mt-0.5 text-[11px] text-slate-400">Search above to add groceries from your catalog.</p>
           </div>
         )}
-        {[...groups.entries()].sort(([a], [b]) => CATEGORIES.indexOf(a as never) - CATEGORIES.indexOf(b as never)).map(([cat, rows]) => (
-          <div key={cat}>
+        {h.categories.map((cat) => [cat, groups.get(cat.id) ?? []] as const).filter(([, rows]) => rows.length > 0).map(([cat, rows]) => (
+          <div key={cat.id}>
             <div className="mb-1.5 flex items-center justify-between px-1">
-              <span className={`text-[10px] font-extrabold uppercase tracking-wider ${categoryText[cat as keyof typeof categoryText] ?? 'text-slate-600'}`}>
-                {CATEGORY_ICONS[cat as keyof typeof CATEGORY_ICONS] ?? '🛒'} {cat} Aisle
+              <span className={`text-[10px] font-extrabold uppercase tracking-wider ${CATEGORY_COLORS[cat.color].text}`}>
+                {cat.icon} {cat.name} Aisle
               </span>
               <span className="text-[10px] font-semibold text-slate-400">
                 {rows.length} {rows.length === 1 ? 'item' : 'items'}
@@ -226,7 +226,7 @@ export default function ListPage() {
               {rows.map(({ product: p, quantity, checked }) => (
                 <div
                   key={p.id}
-                  className={`flex items-center justify-between gap-2 rounded-2xl border border-l-4 p-2.5 transition ${categoryStripe[p.category] ?? 'border-l-slate-300'} ${
+                  className={`flex items-center justify-between gap-2 rounded-2xl border border-l-4 p-2.5 transition ${CATEGORY_COLORS[cat.color].stripe} ${
                     locked ? 'select-none border-slate-200 bg-slate-100/90 opacity-80' : checked ? 'border-emerald-200 bg-emerald-50/70 opacity-75' : 'border-slate-200/90 bg-white shadow-2xs hover:border-emerald-300'
                   }`}
                 >

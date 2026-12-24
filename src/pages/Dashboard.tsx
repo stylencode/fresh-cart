@@ -1,17 +1,23 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus, Trash2 } from 'lucide-react'
+import { Archive, ArchiveRestore, ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useHousehold } from '../context/HouseholdContext'
 import { useToast } from '../components/Toast'
 import ProductAvatar from '../components/ProductAvatar'
 import { Empty, inputCls, primaryBtn } from '../components/ui'
 import { useActiveListId } from '../lib/activeList'
-import { DEFAULT_STORES, formatDate, greeting, initials, listSpend, listTotals, money, monthKey, todayIso } from '../lib/util'
+import { DEFAULT_STORES, formatDate, formatMonth, greeting, initials, listSpend, listTotals, money, monthKey, todayIso } from '../lib/util'
+import type { ShoppingList } from '../lib/types'
+
+/** Months that have lists, newest first. */
+const monthsOf = (lists: ShoppingList[]) => [...new Set(lists.map((l) => monthKey(l.date)))].sort().reverse()
+
+const pagerBtn = 'flex h-9 w-9 items-center justify-center rounded-xl text-slate-700 transition hover:bg-slate-100 disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent'
 
 export default function Dashboard() {
   const { user } = useAuth()
-  const { household, lists, pantry, productMap, createList, deleteList } = useHousehold()
+  const { household, lists, pantry, productMap, createList, setListArchived, deleteList } = useHousehold()
   const toast = useToast()
   const navigate = useNavigate()
   const [activeId, setActiveId] = useActiveListId()
@@ -21,6 +27,8 @@ export default function Dashboard() {
   const [store, setStore] = useState('')
   const [date, setDate] = useState(todayIso())
   const [busy, setBusy] = useState(false)
+  const [showArchived, setShowArchived] = useState(false)
+  const [monthPick, setMonthPick] = useState<string | null>(null)
 
   const name = user?.displayName || user?.email?.split('@')[0] || 'there'
   const pantryOn = household?.pantryEnabled ?? true
@@ -33,12 +41,23 @@ export default function Dashboard() {
     for (const l of lists) {
       if (l.receiptSaved) {
         if (monthKey(l.date) === thisMonth) spent += listSpend(l, productMap)
-      } else {
+      } else if (!l.archived) {
         itemsLeft += listTotals(l, productMap).unchecked
       }
     }
     return { spent, itemsLeft }
   }, [lists, productMap])
+
+  // Open lists always show. Completed ones are paged by month, newest month first.
+  const current = lists.filter((l) => !l.archived)
+  const archived = lists.filter((l) => l.archived)
+  const openLists = current.filter((l) => !l.receiptSaved)
+  const completed = current.filter((l) => l.receiptSaved)
+  const months = monthsOf(completed)
+  const month = monthPick && months.includes(monthPick) ? monthPick : months[0]
+  const monthIndex = months.indexOf(month)
+  const monthLists = completed.filter((l) => monthKey(l.date) === month)
+  const archivedMonths = monthsOf(archived)
 
   const lowCount = pantry.filter((p) => p.status === 'Running Low').length
   const outCount = pantry.filter((p) => p.status === 'Out of Stock').length
@@ -83,6 +102,89 @@ export default function Dashboard() {
     toast(`Deleted "${listTitle}"`)
   }
 
+  const archive = (e: React.MouseEvent, list: ShoppingList) => {
+    e.stopPropagation()
+    setListArchived(list.id, !list.archived)
+    toast(list.archived ? `Restored "${list.title}"` : `Archived "${list.title}"`)
+  }
+
+  const renderCard = (list: ShoppingList) => {
+    const { totalEst, unchecked, count } = listTotals(list, productMap)
+    const selected = list.id === activeId
+    const thumbs = Object.keys(list.items)
+      .map((pid) => productMap.get(pid))
+      .filter((p): p is NonNullable<typeof p> => Boolean(p))
+      .slice(0, 3)
+    return (
+      <div
+        key={list.id}
+        role="button"
+        tabIndex={0}
+        onClick={() => openList(list.id)}
+        onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && openList(list.id)}
+        className={`cursor-pointer rounded-3xl border p-3.5 shadow-2xs transition hover:shadow-md ${
+          list.receiptSaved
+            ? selected
+              ? 'border-amber-400 bg-amber-50/90 ring-2 ring-amber-400/20'
+              : 'border-amber-200/90 bg-amber-50/70 hover:border-amber-300'
+            : selected
+              ? 'border-emerald-400 bg-white ring-2 ring-emerald-500/15'
+              : 'border-slate-200/80 bg-white hover:border-emerald-300'
+        }`}
+      >
+        <div className="mb-2 flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">{list.store}</span>
+              <span className="text-[10px] font-medium text-slate-400">{formatDate(list.date)}</span>
+              {list.receiptSaved && <span className="rounded-md bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">Completed</span>}
+            </div>
+            <h3 className="mt-1 truncate text-sm font-extrabold text-slate-900">{list.title}</h3>
+          </div>
+          <div className="flex shrink-0 gap-1.5">
+            <button
+              type="button"
+              onClick={(e) => archive(e, list)}
+              aria-label={`${list.archived ? 'Restore' : 'Archive'} ${list.title}`}
+              title={list.archived ? 'Restore' : 'Archive'}
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-400 transition hover:bg-emerald-100 hover:text-emerald-700"
+            >
+              {list.archived ? <ArchiveRestore className="h-3.5 w-3.5" /> : <Archive className="h-3.5 w-3.5" />}
+            </button>
+            <button
+              type="button"
+              onClick={(e) => remove(e, list.id, list.title)}
+              aria-label={`Delete ${list.title}`}
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-400 transition hover:bg-rose-100 hover:text-rose-600"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+        <div className="flex items-center justify-between border-t border-slate-100 pt-2">
+          <div className="flex items-center gap-2">
+            <div className="flex -space-x-2">
+              {thumbs.map((p) => (
+                <span key={p.id} className="rounded-full border-2 border-white">
+                  <ProductAvatar product={p} size="h-7 w-7 !rounded-full" emojiSize="text-xs" />
+                </span>
+              ))}
+            </div>
+            <span className="text-[11px] font-semibold text-slate-500">
+              {count} {count === 1 ? 'item' : 'items'}
+              {!list.receiptSaved && unchecked > 0 ? ` • ${unchecked} left` : ''}
+            </span>
+          </div>
+          <div className="text-right">
+            <span className="text-xs font-extrabold text-emerald-700">
+              {money(list.receiptSaved && list.actualSpend != null ? list.actualSpend : totalEst)}
+            </span>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   const budget = household?.monthlyBudget ?? 500
   const overBudget = spent > budget
 
@@ -112,7 +214,7 @@ export default function Dashboard() {
               {money(spent)} <span className={`text-xs font-medium ${overBudget ? 'text-rose-200' : 'text-emerald-100'}`}>/ {money(budget)}</span>
             </h2>
             <p className="text-[11px] text-emerald-100">
-              {lists.length} {lists.length === 1 ? 'list' : 'lists'} • {itemsLeft} {itemsLeft === 1 ? 'item' : 'items'} left
+              {current.length} {current.length === 1 ? 'list' : 'lists'} • {itemsLeft} {itemsLeft === 1 ? 'item' : 'items'} left
             </p>
           </div>
           <button
@@ -141,13 +243,20 @@ export default function Dashboard() {
       </div>
 
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="text-sm font-bold text-slate-800">Your Shopping Lists</h2>
-        <button type="button" onClick={() => setOpen((o) => !o)} className={`${primaryBtn} py-2`}>
-          <Plus className="h-3.5 w-3.5" /> New List
-        </button>
+        <h2 className="text-sm font-bold text-slate-800">{showArchived ? 'Archived Lists' : 'Your Lists'}</h2>
+        <div className="flex shrink-0 items-center gap-2">
+          <button type="button" onClick={() => setShowArchived((v) => !v)} aria-pressed={showArchived} className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${showArchived ? 'border-emerald-600 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-white text-slate-600 hover:border-emerald-300'}`}>
+            <Archive className="h-3.5 w-3.5" /> {showArchived ? 'Back to lists' : `Archived${archived.length > 0 ? ` (${archived.length})` : ''}`}
+          </button>
+          {!showArchived && (
+            <button type="button" onClick={() => setOpen((o) => !o)} className={`${primaryBtn} py-2`}>
+              <Plus className="h-3.5 w-3.5" /> New List
+            </button>
+          )}
+        </div>
       </div>
 
-      {open && (
+      {open && !showArchived && (
         <form onSubmit={submit} className="mb-4 space-y-2.5 rounded-2xl border border-emerald-200 bg-white p-3.5 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold text-slate-700">Create New Shopping List</span>
@@ -184,72 +293,47 @@ export default function Dashboard() {
       )}
 
       <div className="space-y-3">
-        {lists.length === 0 && <Empty title="No shopping lists yet" hint="Tap New List to plan your first trip." />}
-        {lists.map((list) => {
-          const { totalEst, unchecked, count } = listTotals(list, productMap)
-          const selected = list.id === activeId
-          const thumbs = Object.keys(list.items)
-            .map((pid) => productMap.get(pid))
-            .filter((p): p is NonNullable<typeof p> => Boolean(p))
-            .slice(0, 3)
-          return (
-            <div
-              key={list.id}
-              role="button"
-              tabIndex={0}
-              onClick={() => openList(list.id)}
-              onKeyDown={(e) => e.key === 'Enter' && openList(list.id)}
-              className={`cursor-pointer rounded-3xl border p-3.5 shadow-2xs transition hover:shadow-md ${
-                list.receiptSaved
-                  ? selected
-                    ? 'border-amber-400 bg-amber-50/90 ring-2 ring-amber-400/20'
-                    : 'border-amber-200/90 bg-amber-50/70 hover:border-amber-300'
-                  : selected
-                    ? 'border-emerald-400 bg-white ring-2 ring-emerald-500/15'
-                    : 'border-slate-200/80 bg-white hover:border-emerald-300'
-              }`}
-            >
-              <div className="mb-2 flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">{list.store}</span>
-                    <span className="text-[10px] font-medium text-slate-400">{formatDate(list.date)}</span>
-                    {list.receiptSaved && <span className="rounded-md bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">Completed</span>}
-                  </div>
-                  <h3 className="mt-1 truncate text-sm font-extrabold text-slate-900">{list.title}</h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={(e) => remove(e, list.id, list.title)}
-                  aria-label={`Delete ${list.title}`}
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-400 transition hover:bg-rose-100 hover:text-rose-600"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
+        {showArchived ? (
+          archivedMonths.length === 0 ? (
+            <Empty title="No archived lists" hint="Tap the archive icon on a list to move it here." />
+          ) : (
+            archivedMonths.map((m) => (
+              <div key={m} className="space-y-3">
+                <h3 className="px-0.5 text-xs font-extrabold text-slate-600">{formatMonth(m)}</h3>
+                {archived.filter((l) => monthKey(l.date) === m).map(renderCard)}
               </div>
-              <div className="flex items-center justify-between border-t border-slate-100 pt-2">
-                <div className="flex items-center gap-2">
-                  <div className="flex -space-x-2">
-                    {thumbs.map((p) => (
-                      <span key={p.id} className="rounded-full border-2 border-white">
-                        <ProductAvatar product={p} size="h-7 w-7 !rounded-full" emojiSize="text-xs" />
-                      </span>
-                    ))}
-                  </div>
-                  <span className="text-[11px] font-semibold text-slate-500">
-                    {count} {count === 1 ? 'item' : 'items'}
-                    {!list.receiptSaved && unchecked > 0 ? ` • ${unchecked} left` : ''}
-                  </span>
-                </div>
-                <div className="text-right">
-                  <span className="text-xs font-extrabold text-emerald-700">
-                    {money(list.receiptSaved && list.actualSpend != null ? list.actualSpend : totalEst)}
-                  </span>
-                </div>
-              </div>
-            </div>
+            ))
           )
-        })}
+        ) : (
+          <>
+            {current.length === 0 && (
+              <Empty
+                title={archived.length > 0 ? 'No current lists' : 'No shopping lists yet'}
+                hint={archived.length > 0 ? 'Tap New List to plan a trip, or open Archived to see older ones.' : 'Tap New List to plan your first trip.'}
+              />
+            )}
+            {openLists.map(renderCard)}
+            {month && (
+              <>
+                <div className={`flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-2xs ${openLists.length > 0 ? '!mt-5' : ''}`}>
+                  <button type="button" onClick={() => setMonthPick(months[monthIndex + 1])} disabled={monthIndex >= months.length - 1} aria-label="Older month" className={pagerBtn}>
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <div className="text-center" aria-live="polite">
+                    <p className="text-xs font-extrabold text-slate-800">{formatMonth(month)}</p>
+                    <p className="text-[10px] font-semibold text-slate-500">
+                      {monthLists.length} completed {monthLists.length === 1 ? 'trip' : 'trips'}
+                    </p>
+                  </div>
+                  <button type="button" onClick={() => setMonthPick(months[monthIndex - 1])} disabled={monthIndex <= 0} aria-label="Newer month" className={pagerBtn}>
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
+                {monthLists.map(renderCard)}
+              </>
+            )}
+          </>
+        )}
       </div>
     </div>
   )

@@ -27,7 +27,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div
         role="status"
         aria-live="polite"
-        className={`pointer-events-none fixed inset-x-4 top-[max(1rem,env(safe-area-inset-top))] z-50 mx-auto flex max-w-sm items-center gap-2.5 rounded-2xl bg-slate-900/95 px-4 py-2.5 text-xs font-medium text-white shadow-lg transition-all duration-300 ${
+        className={`pointer-events-none fixed inset-x-4 top-[max(1rem,env(safe-area-inset-top))] z-60 mx-auto flex max-w-sm items-center gap-2.5 rounded-2xl bg-slate-900/95 px-4 py-2.5 text-xs font-medium text-white shadow-lg transition-all duration-300 ${
           visible ? 'translate-y-0 opacity-100' : '-translate-y-2 opacity-0'
         }`}
       >

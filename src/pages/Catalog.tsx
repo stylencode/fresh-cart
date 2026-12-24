@@ -1,17 +1,18 @@
 import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
-import { ImageIcon, Plus, Upload } from 'lucide-react'
+import { ImageIcon, Pencil, Plus, Upload } from 'lucide-react'
 import { useHousehold } from '../context/HouseholdContext'
 import { useToast } from '../components/Toast'
 import ProductAvatar from '../components/ProductAvatar'
+import CategoryManager from '../components/CategoryManager'
 import PhotoPicker, { type PhotoOption } from '../components/PhotoPicker'
 import { CategoryHeader, Empty, PageTitle, Pill, cardCls, inputCls, primaryBtn } from '../components/ui'
-import { CATEGORIES, CATEGORY_ICONS, UNITS, categoryStripe, money, perLabel } from '../lib/util'
+import { CATEGORY_COLORS, UNITS, money, perLabel } from '../lib/util'
 import { SEED_PRODUCTS } from '../lib/seed'
 import { isUploadedPhoto, photoToDataUrl } from '../lib/photo'
-import type { Category, Unit } from '../lib/types'
+import type { Unit } from '../lib/types'
 
 export default function Catalog() {
-  const { products, saveProduct, deleteProduct, loadDefaultCatalog } = useHousehold()
+  const { products, categories, categoryMap, saveProduct, deleteProduct, loadDefaultCatalog } = useHousehold()
   const toast = useToast()
 
   const [formOpen, setFormOpen] = useState(false)
@@ -19,12 +20,13 @@ export default function Catalog() {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [name, setName] = useState('')
   const [price, setPrice] = useState('')
-  const [category, setCategory] = useState<Category>('Fruits')
+  const [category, setCategory] = useState(categories[0].id)
   const [unit, setUnit] = useState<Unit>('pcs')
   const [packSize, setPackSize] = useState('')
   const [imageUrl, setImageUrl] = useState('')
   const [search, setSearch] = useState('')
-  const [filter, setFilter] = useState<'All' | Category>('All')
+  const [filter, setFilter] = useState('All')
+  const [managing, setManaging] = useState<'list' | 'new' | null>(null)
   const [uploading, setUploading] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
 
@@ -61,7 +63,7 @@ export default function Catalog() {
     setEditingId(null)
     setName('')
     setPrice('')
-    setCategory('Fruits')
+    setCategory(categories[0].id)
     setUnit('pcs')
     setPackSize('')
     setImageUrl('')
@@ -96,7 +98,7 @@ export default function Catalog() {
       return
     }
     saveProduct(
-      { name: name.trim(), category, unit, packSize: packSize.trim(), price: Number(priceNum.toFixed(2)), imageUrl: imageUrl.trim() },
+      { name: name.trim(), category: formCategory.id, unit, packSize: packSize.trim(), price: Number(priceNum.toFixed(2)), imageUrl: imageUrl.trim() },
       editingId ?? undefined,
     )
     toast(editingId ? `Updated "${name.trim()}"` : `Added "${name.trim()}" to the catalog`)
@@ -117,8 +119,12 @@ export default function Catalog() {
     toast(`Added ${added} ${added === 1 ? 'product' : 'products'}${removed > 0 ? ` • removed ${removed} old ${removed === 1 ? 'sample' : 'samples'}` : ''}`)
   }
 
+  // A category can be deleted here or on another phone while it is selected
+  const activeFilter = filter === 'All' || categoryMap.has(filter) ? filter : 'All'
+  const formCategory = categoryMap.get(category) ?? categories[0]
+
   const q = search.trim().toLowerCase()
-  const shown = products.filter((p) => (filter === 'All' || p.category === filter) && (!q || p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q)))
+  const shown = products.filter((p) => (activeFilter === 'All' || p.category === activeFilter) && (!q || p.name.toLowerCase().includes(q) || categoryMap.get(p.category)?.name.toLowerCase().includes(q)))
   const previewPrice = parseFloat(price) > 0 ? parseFloat(price) : 0
 
   return (
@@ -153,11 +159,11 @@ export default function Catalog() {
           </div>
 
           <div className="flex items-center gap-2.5 rounded-2xl border border-cream-200 bg-cream-50 p-2">
-            <ProductAvatar key={imageUrl} product={{ imageUrl, name: name || 'Preview', category }} size="h-12 w-12" emojiSize="text-xl" />
+            <ProductAvatar key={imageUrl} product={{ imageUrl, name: name || 'Preview', category: formCategory.id }} size="h-12 w-12" emojiSize="text-xl" />
             <div className="min-w-0">
               <p className="truncate text-xs font-bold text-slate-800">{name || 'New Grocery Product'}</p>
               <p className="text-[10px] text-slate-500">
-                {category} • {money(previewPrice)} / {perLabel({ packSize, unit })}
+                {formCategory.name} • {money(previewPrice)} / {perLabel({ packSize, unit })}
               </p>
             </div>
           </div>
@@ -172,16 +178,21 @@ export default function Catalog() {
                 <input className={`${inputCls} pl-6 font-semibold`} type="number" inputMode="decimal" step="0.01" min="0.01" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="4.99" required />
               </div>
             </label>
-            <label>
-              <span className="mb-1 block text-[10px] font-semibold text-slate-500">Category</span>
-              <select className={inputCls} value={category} onChange={(e) => setCategory(e.target.value as Category)}>
-                {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {CATEGORY_ICONS[c]} {c}
+            <div>
+              <div className="mb-1 flex items-center justify-between">
+                <label htmlFor="product-category" className="text-[10px] font-semibold text-slate-500">Category</label>
+                <button type="button" onClick={() => setManaging('new')} className="text-[10px] font-bold text-emerald-700 hover:underline">
+                  + New
+                </button>
+              </div>
+              <select className={inputCls} id="product-category" value={formCategory.id} onChange={(e) => setCategory(e.target.value)}>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.icon} {c.name}
                   </option>
                 ))}
               </select>
-            </label>
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-2">
@@ -253,26 +264,40 @@ export default function Catalog() {
         />
       )}
 
+      {managing && (
+        <CategoryManager
+          startWithNew={managing === 'new'}
+          onCreated={managing === 'new' ? setCategory : undefined}
+          onClose={() => setManaging(null)}
+        />
+      )}
+
       <input className={`${inputCls} mb-2 rounded-2xl bg-white py-2.5`} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search master catalog…" />
+      <div className="mb-1.5 flex items-center justify-between px-1">
+        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Categories</span>
+        <button type="button" onClick={() => setManaging('list')} className="inline-flex items-center gap-1 rounded-lg px-1.5 py-1 text-[11px] font-bold text-emerald-700 hover:bg-emerald-50">
+          <Pencil className="h-3 w-3" /> Edit categories
+        </button>
+      </div>
       <div className="no-scrollbar mb-3 flex items-center gap-1.5 overflow-x-auto pb-1">
-        {(['All', ...CATEGORIES] as const).map((c) => (
-          <button key={c} type="button" onClick={() => setFilter(c)} className={`whitespace-nowrap rounded-xl px-2.5 py-1 text-[11px] font-bold transition ${filter === c ? 'bg-emerald-600 text-white shadow-2xs' : 'border border-slate-200 bg-white text-slate-600 hover:border-emerald-300'}`}>
-            {c === 'All' ? 'All' : `${CATEGORY_ICONS[c]} ${c}`}
+        {[{ id: 'All', label: 'All' }, ...categories.map((c) => ({ id: c.id, label: `${c.icon} ${c.name}` }))].map((c) => (
+          <button key={c.id} type="button" onClick={() => setFilter(c.id)} className={`whitespace-nowrap rounded-xl px-2.5 py-1 text-[11px] font-bold transition ${activeFilter === c.id ? 'bg-emerald-600 text-white shadow-2xs' : 'border border-slate-200 bg-white text-slate-600 hover:border-emerald-300'}`}>
+            {c.label}
           </button>
         ))}
       </div>
 
       <div className="space-y-6">
         {shown.length === 0 && <Empty title="No matching products found" hint="Try clearing your filter or tap Add Product." />}
-        {CATEGORIES.map((cat) => {
-          const rows = shown.filter((p) => p.category === cat)
+        {categories.map((cat) => {
+          const rows = shown.filter((p) => p.category === cat.id)
           if (rows.length === 0) return null
           return (
-            <div key={cat}>
-              <CategoryHeader icon={CATEGORY_ICONS[cat]} name={cat} count={rows.length} />
+            <div key={cat.id}>
+              <CategoryHeader icon={cat.icon} name={cat.name} count={rows.length} />
               <div className="space-y-2">
                 {rows.map((p) => (
-                  <div key={p.id} className={`flex items-center justify-between gap-2 rounded-2xl border border-l-4 border-slate-200/80 bg-white p-2.5 shadow-2xs ${categoryStripe[p.category] ?? 'border-l-slate-300'}`}>
+                  <div key={p.id} className={`flex items-center justify-between gap-2 rounded-2xl border border-l-4 border-slate-200/80 bg-white p-2.5 shadow-2xs ${CATEGORY_COLORS[cat.color].stripe}`}>
                     <div className="flex min-w-0 items-center gap-2.5">
                       <ProductAvatar product={p} size="h-10 w-10" />
                       <div className="min-w-0">

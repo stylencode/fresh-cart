@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { inputCls } from './ui'
 
@@ -34,7 +35,8 @@ export default function PhotoPicker({
     })
   }, [options, q])
 
-  return (
+  // Rendered on the body: inside the animated screen, "fixed" would scroll with the page and sit under the tab bar
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-3 sm:items-center" onClick={onClose}>
       <div
         role="dialog"
@@ -71,6 +73,7 @@ export default function PhotoPicker({
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

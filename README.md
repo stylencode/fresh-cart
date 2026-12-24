@@ -81,10 +81,11 @@ Firestore security rules (`firestore.rules`) make a household's data readable an
 ```
 users/{uid}                     { householdId }
 joinCodes/{code}                { householdId }
-households/{hid}                { name, ownerId, joinCode, monthlyBudget, pantryEnabled }
+households/{hid}                { name, ownerId, joinCode, monthlyBudget, pantryEnabled, stores,
+                                  categories: [{ id, name, icon, color }] }
   members/{uid}                 { name, email, role }
-  products/{id}                 { name, category, unit, price, emoji, imageUrl }
-  lists/{id}                    { title, store, date, tripCap, receiptSaved, actualSpend,
+  products/{id}                 { name, category (a category id), unit, price, emoji, imageUrl }
+  lists/{id}                    { title, store, date, receiptSaved, actualSpend, archived,
                                   items: { [productId]: { quantity, checked } }, checkoutSnapshot }
   pantry/{productId}            { status, qtyNote, expiresIn }
 ```

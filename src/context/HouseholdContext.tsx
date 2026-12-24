@@ -14,8 +14,9 @@ import {
 import { db } from '../lib/firebase'
 import { useAuth } from './AuthContext'
 import { OLD_SAMPLE_NAMES, SEED_PRODUCTS } from '../lib/seed'
-import { DEFAULT_STORES, listTotals, normalizeCategory, track, withTimeout } from '../lib/util'
+import { DEFAULT_CATEGORIES, DEFAULT_STORES, listTotals, parseCategories, resolveCategoryId, track, withTimeout } from '../lib/util'
 import type {
+  Category,
   Household,
   Member,
   PantryEntry,
@@ -34,6 +35,9 @@ interface HouseholdState {
   members: Member[]
   products: Product[]
   productMap: Map<string, Product>
+  /** This household's categories in aisle order. Never empty. */
+  categories: Category[]
+  categoryMap: Map<string, Category>
   lists: ShoppingList[]
   pantry: PantryEntry[]
 
@@ -43,6 +47,11 @@ interface HouseholdState {
   regenerateJoinCode: () => void
   updateSettings: (patch: Partial<Pick<Household, 'monthlyBudget' | 'pantryEnabled' | 'name' | 'stores'>>) => void
 
+  /** Adds a category, or changes the one with this id. Returns its id. */
+  saveCategory: (input: Omit<Category, 'id'>, id?: string) => string
+  /** Deletes a category and moves its products to another one. */
+  deleteCategory: (id: string, moveToId: string) => void
+
   saveProduct: (input: ProductInput, id?: string) => void
   deleteProduct: (id: string) => void
   /** Adds default catalog products this household doesn't have yet and removes the old unused samples. */
@@ -50,6 +59,7 @@ interface HouseholdState {
 
   createList: (input: { title: string; store: string; date: string }) => string
   updateListDetails: (listId: string, patch: { title?: string; date?: string }) => void
+  setListArchived: (listId: string, archived: boolean) => void
   deleteList: (listId: string) => void
   addItem: (listId: string, productId: string) => void
   changeQuantity: (listId: string, productId: string, delta: number) => void
@@ -86,7 +96,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
   const [householdId, setHouseholdId] = useState<string | null>(null)
   const [household, setHousehold] = useState<Household | null>(null)
   const [members, setMembers] = useState<Member[]>([])
-  const [products, setProducts] = useState<Product[]>([])
+  const [rawProducts, setRawProducts] = useState<Product[]>([])
   const [lists, setLists] = useState<ShoppingList[]>([])
   const [pantry, setPantry] = useState<PantryEntry[]>([])
   const [householdLoaded, setHouseholdLoaded] = useState(false)
@@ -124,7 +134,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     setHousehold(null)
     setMembers([])
-    setProducts([])
+    setRawProducts([])
     setLists([])
     setPantry([])
     setHouseholdLoaded(false)
@@ -148,6 +158,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
             monthlyBudget: typeof d.monthlyBudget === 'number' ? d.monthlyBudget : 500,
             pantryEnabled: d.pantryEnabled !== false,
             stores: Array.isArray(d.stores) ? (d.stores as unknown[]).filter((x): x is string => typeof x === 'string') : DEFAULT_STORES,
+            categories: parseCategories(d.categories),
           })
         }
         setHouseholdLoaded(true)
@@ -171,7 +182,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
           return {
             id: p.id,
             name: d.name ?? 'Product',
-            category: normalizeCategory(d.category),
+            category: typeof d.category === 'string' ? d.category : '',
             unit: d.unit ?? 'pcs',
             price: typeof d.price === 'number' ? d.price : 0,
             packSize: typeof d.packSize === 'string' ? d.packSize : '',
@@ -179,7 +190,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
           }
         })
         list.sort((a, b) => a.name.localeCompare(b.name))
-        setProducts(list)
+        setRawProducts(list)
       }),
       onSnapshot(collection(db, `${base}/lists`), (snap) => {
         const list = snap.docs.map((l) => {
@@ -193,6 +204,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
             actualSpend: typeof d.actualSpend === 'number' ? d.actualSpend : null,
             items: (d.items ?? {}) as ShoppingList['items'],
             checkoutSnapshot: (d.checkoutSnapshot ?? null) as ShoppingList['checkoutSnapshot'],
+            archived: d.archived === true,
             createdAt: d.createdAt?.toMillis?.() ?? Date.now(),
           } satisfies ShoppingList
         })
@@ -213,6 +225,12 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     return () => unsubs.forEach((u) => u())
   }, [householdId])
 
+  const categories = household?.categories ?? DEFAULT_CATEGORIES
+  const categoryMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
+  const products = useMemo(
+    () => rawProducts.map((p) => ({ ...p, category: resolveCategoryId(p.category, categories) })),
+    [rawProducts, categories],
+  )
   const productMap = useMemo(() => new Map(products.map((p) => [p.id, p])), [products])
   const hid = householdId
   const need = () => {
@@ -311,6 +329,28 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     [hid],
   )
 
+  // ---- categories --------------------------------------------------------------
+  const saveCategory: HouseholdState['saveCategory'] = (input, id) => {
+    const h = need()
+    const savedId = id ?? doc(collection(db, 'households')).id
+    const next = id ? categories.map((c) => (c.id === id ? { id, ...input } : c)) : [...categories, { id: savedId, ...input }]
+    track(updateDoc(doc(db, 'households', h), { categories: next }))
+    return savedId
+  }
+
+  const deleteCategory: HouseholdState['deleteCategory'] = (id, moveToId) => {
+    const h = need()
+    if (id === moveToId || !categoryMap.has(moveToId)) return
+    const moving = products.filter((p) => p.category === id)
+    // Firestore allows 500 writes per batch. The category itself goes in the last one, after its products have moved.
+    for (let i = 0; i === 0 || i < moving.length; i += 450) {
+      const batch = writeBatch(db)
+      for (const p of moving.slice(i, i + 450)) batch.update(doc(db, `households/${h}/products/${p.id}`), { category: moveToId })
+      if (i + 450 >= moving.length) batch.update(doc(db, 'households', h), { categories: categories.filter((c) => c.id !== id) })
+      track(batch.commit())
+    }
+  }
+
   // ---- catalog -----------------------------------------------------------------
   const saveProduct: HouseholdState['saveProduct'] = (input, id) => {
     const col = `households/${need()}/products`
@@ -345,6 +385,9 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       ops.push((b) => b.delete(doc(db, `households/${h}/products/${p.id}`)))
       ops.push((b) => b.delete(doc(db, `households/${h}/pantry/${p.id}`)))
     }
+    // Bring back any default category the household deleted that these products need
+    const restored = DEFAULT_CATEGORIES.filter((c) => !categoryMap.has(c.id) && toAdd.some((p) => p.category === c.id))
+    if (restored.length > 0) ops.push((b) => b.update(doc(db, 'households', h), { categories: [...categories, ...restored] }))
     for (const p of toAdd) ops.push((b) => b.set(doc(collection(db, `households/${h}/products`)), { ...p }))
     for (let i = 0; i < ops.length; i += 450) {
       const batch = writeBatch(db)
@@ -381,6 +424,10 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
 
   const updateListDetails: HouseholdState['updateListDetails'] = (listId, patch) => {
     track(updateDoc(listRef(listId), patch))
+  }
+
+  const setListArchived: HouseholdState['setListArchived'] = (listId, archived) => {
+    track(updateDoc(listRef(listId), { archived }))
   }
 
   const deleteList: HouseholdState['deleteList'] = (listId) => {
@@ -520,6 +567,8 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     members,
     products,
     productMap,
+    categories,
+    categoryMap,
     lists,
     pantry,
     createHousehold,
@@ -527,11 +576,14 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     leaveHousehold,
     regenerateJoinCode,
     updateSettings,
+    saveCategory,
+    deleteCategory,
     saveProduct,
     deleteProduct,
     loadDefaultCatalog,
     createList,
     updateListDetails,
+    setListArchived,
     deleteList,
     addItem,
     changeQuantity,
