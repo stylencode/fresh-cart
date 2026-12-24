@@ -25,8 +25,9 @@ export default function Layout() {
   const [activeId] = useActiveListId()
   const navigate = useNavigate()
 
+  const current = lists.filter((l) => !l.archived)
   const target =
-    lists.find((l) => l.id === activeId) ?? lists.find((l) => !l.receiptSaved) ?? lists[0]
+    current.find((l) => l.id === activeId) ?? current.find((l) => !l.receiptSaved) ?? current[0]
 
   const tab = (isActive: boolean) =>
     `flex flex-col items-center justify-center rounded-xl py-1 transition ${

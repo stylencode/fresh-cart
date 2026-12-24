@@ -1,98 +1,55 @@
-import type { Category, Product, ShoppingList } from './types'
+import type { Category, CategoryColor, DefaultCategoryId, Product, ShoppingList } from './types'
 
-export const CATEGORIES: Category[] = [
-  'Fruits',
-  'Vegetables',
-  'Meat',
-  'Seafood',
-  'Frozen',
-  'Breakfast',
-  'Dairy',
-  'Drinks',
-  'Cans & Jars',
-  'Grains & Pasta',
-  'Baking',
-  'Snacks',
-  'Bakery',
-  'Seasoning',
-  'Sauces',
-  'Personal Care',
-  'Cleaning',
-  'Paper Products',
+/** Categories a new household starts with. Each household can add, edit or delete categories. */
+export const DEFAULT_CATEGORIES: (Category & { id: DefaultCategoryId })[] = [
+  { id: 'Fruits', name: 'Fruits', icon: '🍎', color: 'rose' },
+  { id: 'Vegetables', name: 'Vegetables', icon: '🥦', color: 'emerald' },
+  { id: 'Meat', name: 'Meat', icon: '🥩', color: 'red' },
+  { id: 'Seafood', name: 'Seafood', icon: '🐟', color: 'cyan' },
+  { id: 'Frozen', name: 'Frozen', icon: '🧊', color: 'sky' },
+  { id: 'Breakfast', name: 'Breakfast', icon: '🥣', color: 'yellow' },
+  { id: 'Dairy', name: 'Dairy', icon: '🧀', color: 'blue' },
+  { id: 'Drinks', name: 'Drinks', icon: '🥤', color: 'teal' },
+  { id: 'Cans & Jars', name: 'Cans & Jars', icon: '🥫', color: 'orange' },
+  { id: 'Grains & Pasta', name: 'Grains & Pasta', icon: '🍝', color: 'amber' },
+  { id: 'Baking', name: 'Baking', icon: '🧁', color: 'pink' },
+  { id: 'Snacks', name: 'Snacks', icon: '🍿', color: 'fuchsia' },
+  { id: 'Bakery', name: 'Bakery', icon: '🥖', color: 'brown' },
+  { id: 'Seasoning', name: 'Seasoning', icon: '🧂', color: 'lime' },
+  { id: 'Sauces', name: 'Sauces', icon: '🍯', color: 'rust' },
+  { id: 'Personal Care', name: 'Personal Care', icon: '🧴', color: 'violet' },
+  { id: 'Cleaning', name: 'Cleaning', icon: '🧽', color: 'indigo' },
+  { id: 'Paper Products', name: 'Paper Products', icon: '🧻', color: 'slate' },
 ]
 export const UNITS = ['pcs', 'lbs', 'oz', 'bunch', 'carton', 'bag'] as const
 
 /** Stores a new household starts with. Each household can add or remove stores. */
 export const DEFAULT_STORES = ['King Soopers', 'Safeway', 'Walmart', 'Target', 'Costco', 'Sprouts', 'Whole Foods', "Trader Joe's"]
 
-/** One icon per category, shown on filter chips and on products without a photo. */
-export const CATEGORY_ICONS: Record<Category, string> = {
-  Fruits: '🍎',
-  Vegetables: '🥦',
-  Meat: '🥩',
-  Seafood: '🐟',
-  Frozen: '🧊',
-  Breakfast: '🥣',
-  Dairy: '🧀',
-  Drinks: '🥤',
-  'Cans & Jars': '🥫',
-  'Grains & Pasta': '🍝',
-  Baking: '🧁',
-  Snacks: '🍿',
-  Bakery: '🥖',
-  Seasoning: '🧂',
-  Sauces: '🍯',
-  'Personal Care': '🧴',
-  Cleaning: '🧽',
-  'Paper Products': '🧻',
-}
-
-/** Thin left-edge stripe that marks a product row's category without a filled label. */
-export const categoryStripe: Record<Category, string> = {
-  Fruits: 'border-l-rose-400',
-  Vegetables: 'border-l-emerald-500',
-  Meat: 'border-l-red-500',
-  Seafood: 'border-l-cyan-500',
-  Frozen: 'border-l-sky-400',
-  Breakfast: 'border-l-yellow-400',
-  Dairy: 'border-l-blue-400',
-  Drinks: 'border-l-teal-400',
-  'Cans & Jars': 'border-l-orange-400',
-  'Grains & Pasta': 'border-l-amber-400',
-  Baking: 'border-l-pink-400',
-  Snacks: 'border-l-fuchsia-400',
-  Bakery: 'border-l-amber-600',
-  Seasoning: 'border-l-lime-500',
-  Sauces: 'border-l-orange-600',
-  'Personal Care': 'border-l-violet-400',
-  Cleaning: 'border-l-indigo-400',
-  'Paper Products': 'border-l-slate-400',
-}
-
-/** Text color matching each category's stripe, for small aisle labels. */
-export const categoryText: Record<Category, string> = {
-  Fruits: 'text-rose-600',
-  Vegetables: 'text-emerald-700',
-  Meat: 'text-red-600',
-  Seafood: 'text-cyan-700',
-  Frozen: 'text-sky-600',
-  Breakfast: 'text-yellow-700',
-  Dairy: 'text-blue-600',
-  Drinks: 'text-teal-700',
-  'Cans & Jars': 'text-orange-600',
-  'Grains & Pasta': 'text-amber-700',
-  Baking: 'text-pink-600',
-  Snacks: 'text-fuchsia-600',
-  Bakery: 'text-amber-800',
-  Seasoning: 'text-lime-700',
-  Sauces: 'text-orange-700',
-  'Personal Care': 'text-violet-600',
-  Cleaning: 'text-indigo-600',
-  'Paper Products': 'text-slate-600',
+/** Classes for each category color: row stripe, small aisle label and picker swatch. */
+export const CATEGORY_COLORS: Record<CategoryColor, { stripe: string; text: string; swatch: string }> = {
+  rose: { stripe: 'border-l-rose-400', text: 'text-rose-600', swatch: 'bg-rose-400' },
+  emerald: { stripe: 'border-l-emerald-500', text: 'text-emerald-700', swatch: 'bg-emerald-500' },
+  red: { stripe: 'border-l-red-500', text: 'text-red-600', swatch: 'bg-red-500' },
+  cyan: { stripe: 'border-l-cyan-500', text: 'text-cyan-700', swatch: 'bg-cyan-500' },
+  sky: { stripe: 'border-l-sky-400', text: 'text-sky-600', swatch: 'bg-sky-400' },
+  yellow: { stripe: 'border-l-yellow-400', text: 'text-yellow-700', swatch: 'bg-yellow-400' },
+  blue: { stripe: 'border-l-blue-400', text: 'text-blue-600', swatch: 'bg-blue-400' },
+  teal: { stripe: 'border-l-teal-400', text: 'text-teal-700', swatch: 'bg-teal-400' },
+  orange: { stripe: 'border-l-orange-400', text: 'text-orange-600', swatch: 'bg-orange-400' },
+  amber: { stripe: 'border-l-amber-400', text: 'text-amber-700', swatch: 'bg-amber-400' },
+  pink: { stripe: 'border-l-pink-400', text: 'text-pink-600', swatch: 'bg-pink-400' },
+  fuchsia: { stripe: 'border-l-fuchsia-400', text: 'text-fuchsia-600', swatch: 'bg-fuchsia-400' },
+  brown: { stripe: 'border-l-amber-600', text: 'text-amber-800', swatch: 'bg-amber-600' },
+  lime: { stripe: 'border-l-lime-500', text: 'text-lime-700', swatch: 'bg-lime-500' },
+  rust: { stripe: 'border-l-orange-600', text: 'text-orange-700', swatch: 'bg-orange-600' },
+  violet: { stripe: 'border-l-violet-400', text: 'text-violet-600', swatch: 'bg-violet-400' },
+  indigo: { stripe: 'border-l-indigo-400', text: 'text-indigo-600', swatch: 'bg-indigo-400' },
+  slate: { stripe: 'border-l-slate-400', text: 'text-slate-600', swatch: 'bg-slate-400' },
 }
 
 /** Categories from before the 18-section catalog, mapped to their closest new category. */
-const LEGACY_CATEGORIES: Record<string, Category> = {
+const LEGACY_CATEGORIES: Record<string, DefaultCategoryId> = {
   Produce: 'Vegetables',
   'Dairy & Eggs': 'Dairy',
   'Meat & Seafood': 'Meat',
@@ -100,12 +57,32 @@ const LEGACY_CATEGORIES: Record<string, Category> = {
   Beverages: 'Drinks',
 }
 
-export function normalizeCategory(raw: unknown): Category {
-  if (typeof raw === 'string') {
-    if ((CATEGORIES as string[]).includes(raw)) return raw as Category
-    if (raw in LEGACY_CATEGORIES) return LEGACY_CATEGORIES[raw]
+/** Categories saved on the household. Households that never edited theirs have none saved and get the defaults. */
+export function parseCategories(raw: unknown): Category[] {
+  if (!Array.isArray(raw)) return DEFAULT_CATEGORIES
+  const seen = new Set<string>()
+  const list: Category[] = []
+  for (const c of raw as Partial<Category>[]) {
+    if (!c || typeof c.id !== 'string' || typeof c.name !== 'string' || seen.has(c.id)) continue
+    seen.add(c.id)
+    list.push({
+      id: c.id,
+      name: c.name,
+      icon: typeof c.icon === 'string' && c.icon ? c.icon : '🛒',
+      color: c.color && Object.hasOwn(CATEGORY_COLORS, c.color) ? c.color : 'slate',
+    })
   }
-  return 'Cans & Jars'
+  return list.length > 0 ? list : DEFAULT_CATEGORIES
+}
+
+/** The household category a product belongs to. Anything unknown lands in a category that exists, so no product is hidden. */
+export function resolveCategoryId(raw: unknown, categories: Category[]): string {
+  const has = (id: string) => categories.some((c) => c.id === id)
+  if (typeof raw === 'string') {
+    if (has(raw)) return raw
+    if (Object.hasOwn(LEGACY_CATEGORIES, raw) && has(LEGACY_CATEGORIES[raw])) return LEGACY_CATEGORIES[raw]
+  }
+  return has('Cans & Jars') ? 'Cans & Jars' : categories[0].id
 }
 
 /** What one price buys: the pack size if set, otherwise the unit. */

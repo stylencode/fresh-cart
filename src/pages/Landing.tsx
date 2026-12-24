@@ -20,7 +20,7 @@ import {
   Apple,
 } from 'lucide-react'
 import { SEED_PRODUCTS } from '../lib/seed'
-import { CATEGORIES } from '../lib/util'
+import { DEFAULT_CATEGORIES } from '../lib/util'
 import { detectPlatform, useInstallPrompt, type Platform } from '../lib/installPrompt'
 
 const PRODUCT_COUNT = SEED_PRODUCTS.length
@@ -259,7 +259,7 @@ export default function Landing() {
         <div className="mx-auto grid max-w-6xl grid-cols-2 gap-y-6 px-5 py-10 md:grid-cols-4">
           {[
             ['🧺', String(PRODUCT_COUNT), 'products ready to go'],
-            ['🗂️', String(CATEGORIES.length), 'colorful categories'],
+            ['🗂️', String(DEFAULT_CATEGORIES.length), 'colorful categories'],
             ['👨‍👩‍👧', 'Live', 'family sync'],
             ['📶', 'Offline', 'still works in the store'],
           ].map(([e, n, l]) => (

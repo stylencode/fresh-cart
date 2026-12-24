@@ -1,4 +1,5 @@
-export type Category =
+/** Ids of the built-in categories. A built-in keeps its id even after a household renames it. */
+export type DefaultCategoryId =
   | 'Fruits'
   | 'Vegetables'
   | 'Meat'
@@ -17,13 +18,26 @@ export type Category =
   | 'Personal Care'
   | 'Cleaning'
   | 'Paper Products'
+export type CategoryColor =
+  | 'rose' | 'emerald' | 'red' | 'cyan' | 'sky' | 'yellow' | 'blue' | 'teal' | 'orange' | 'amber'
+  | 'pink' | 'fuchsia' | 'brown' | 'lime' | 'rust' | 'violet' | 'indigo' | 'slate'
+
+export interface Category {
+  /** Stored on products, so renaming a category never touches the products in it */
+  id: string
+  name: string
+  icon: string
+  color: CategoryColor
+}
+
 export type Unit = 'pcs' | 'lbs' | 'oz' | 'bunch' | 'carton' | 'bag'
 export type PantryStatus = 'Full' | 'Running Low' | 'Out of Stock'
 
 export interface Product {
   id: string
   name: string
-  category: Category
+  /** Id of a category in the household's list */
+  category: string
   unit: Unit
   price: number
   /** What the price buys, e.g. "6-pack" or "12 oz box". Empty means one unit. */
@@ -57,6 +71,8 @@ export interface ShoppingList {
   items: Record<string, ListItem>
   checkoutSnapshot: { pantryUpdates: PantryUpdateSnapshot[] } | null
   createdAt: number
+  /** Hidden from the Lists screen. Completed lists still count in Expenses. */
+  archived: boolean
 }
 
 export interface PantryEntry {
@@ -75,6 +91,8 @@ export interface Household {
   pantryEnabled: boolean
   /** Stores this household shops at, editable on the Household screen */
   stores: string[]
+  /** Product categories in aisle order, editable on the Catalog screen */
+  categories: Category[]
 }
 
 export interface Member {

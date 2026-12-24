@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Product } from '../lib/types'
-import { CATEGORY_ICONS } from '../lib/util'
+import { useHousehold } from '../context/HouseholdContext'
 
 export default function ProductAvatar({
   product,
@@ -11,6 +11,7 @@ export default function ProductAvatar({
   size?: string
   emojiSize?: string
 }) {
+  const { categoryMap } = useHousehold()
   // Remember which URL failed, so picking a new photo gets a fresh try
   const [failedUrl, setFailedUrl] = useState<string | null>(null)
   const showImage = Boolean(product.imageUrl) && failedUrl !== product.imageUrl
@@ -26,7 +27,7 @@ export default function ProductAvatar({
         />
       ) : (
         <span className={emojiSize} aria-hidden="true">
-          {CATEGORY_ICONS[product.category] ?? '🛒'}
+          {categoryMap.get(product.category)?.icon ?? '🛒'}
         </span>
       )}
     </div>
