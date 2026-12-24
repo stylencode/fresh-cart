@@ -116,6 +116,9 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       (snap) => {
         const id = (snap.data()?.householdId as string | undefined) ?? null
         if (!id && snap.metadata.fromCache) return
+        // Creating or joining a household shows up here before the server has saved it. Until then the
+        // server refuses to share the household's data, and a refused listener never retries.
+        if (id && snap.metadata.hasPendingWrites) return
         setHouseholdId(id)
         setProfileLoaded(true)
       },
